@@ -40,6 +40,26 @@ function generateVerificationToken(): string {
 }
 
 /**
+ * Get or create a verification token for a specific repo.
+ * Persists in sessionStorage so it survives page refreshes.
+ */
+function getOrCreateVerificationToken(owner: string, name: string): string {
+  const storageKey = `oss-funding-verify-${owner}-${name}`;
+
+  if (typeof window !== "undefined") {
+    const stored = sessionStorage.getItem(storageKey);
+    if (stored) {
+      return stored;
+    }
+    const newToken = generateVerificationToken();
+    sessionStorage.setItem(storageKey, newToken);
+    return newToken;
+  }
+
+  return generateVerificationToken();
+}
+
+/**
  * Decode a base64url encoded string (browser-compatible)
  */
 function decodeBase64Url(str: string): string {
@@ -70,7 +90,7 @@ function ConfirmPageContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [claimStatus, setClaimStatus] = useState<ClaimStatus>("pending");
-  const [verificationToken] = useState(() => generateVerificationToken());
+  const [verificationToken, setVerificationToken] = useState<string>("");
   const [isVerifying, setIsVerifying] = useState(false);
   const [oauthVerificationData, setOauthVerificationData] = useState<OAuthVerificationData | null>(null);
   const [isClaimingProject, setIsClaimingProject] = useState(false);
@@ -81,6 +101,13 @@ function ConfirmPageContent() {
   const method = searchParams.get("method") as VerificationMethod | null;
   const oauthVerified = searchParams.get("oauth_verified");
   const oauthToken = searchParams.get("verification_token");
+
+  // Initialize verification token from sessionStorage
+  useEffect(() => {
+    if (owner && name && method === "token") {
+      setVerificationToken(getOrCreateVerificationToken(owner, name));
+    }
+  }, [owner, name, method]);
 
   useEffect(() => {
     if (!provider || !owner || !name || !method) {
