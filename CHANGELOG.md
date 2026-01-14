@@ -113,3 +113,38 @@ All notable changes to the Open Source Sustainability Platform are documented he
     - Auth-gated content
     - Empty state for users with no projects
     - Quick actions card
+
+- **2026-01-13:** Implemented Project Funding Tab (Phase 3)
+  - Created reusable funding components (`components/funding/`)
+    - PoolStats: Displays available, pending, and total received balances
+    - TransactionsList: Shows recent funding activity with type badges
+    - SponsorModal: Dialog for one-time sponsorship contributions
+  - Integrated funding data into project detail page
+    - Fetches fundingPool, transactions, and sponsorships from Convex
+    - Real-time updates via useQuery hooks
+  - Built sponsorship flow UI
+    - Preset amount buttons ($5, $10, $25, $50, $100)
+    - Custom amount input with validation
+    - Platform fee breakdown (3% shown to users)
+    - 7-day holding period notice
+    - Stripe checkout stub (ready for integration)
+  - Added ShadCN dialog component
+
+- **2026-01-13:** Implemented Sponsor Dashboard & Bounty Listing
+  - Built sponsor dashboard page (`/sponsor/dashboard`)
+    - Summary stats cards (total contributed, active sponsorships, projects supported)
+    - Active sponsorships list with project avatars
+    - Recent activity timeline
+    - Quick actions for navigation
+  - Built sponsor settings page (`/sponsor/settings`)
+    - Platform fee opt-in toggle (3%)
+    - Notification preferences (email, weekly digest)
+    - Payment methods placeholder (Stripe stub)
+    - Danger zone for cancelling all sponsorships
+  - Built bounties listing page (`/bounties`)
+    - Lists all open bounties across projects
+    - Search filtering by title, project
+    - Sort by newest, highest value, expiring soon
+    - Bounty cards with amount, status, target type
+    - How bounties work explainer section
+  - Added `listOpen` query to bounties.ts Convex functions

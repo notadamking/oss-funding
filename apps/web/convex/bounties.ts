@@ -2,6 +2,31 @@ import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
 
 /**
+ * List all open bounties across all projects
+ */
+export const listOpen = query({
+  args: {
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const limit = args.limit ?? 50;
+    const bounties = await ctx.db
+      .query("bounties")
+      .withIndex("by_status", (q) => q.eq("status", "open"))
+      .order("desc")
+      .take(limit);
+
+    // Enrich with project info
+    return Promise.all(
+      bounties.map(async (b) => ({
+        ...b,
+        project: await ctx.db.get(b.projectId),
+      }))
+    );
+  },
+});
+
+/**
  * Get bounties for a project
  */
 export const getByProject = query({

@@ -1,62 +1,68 @@
-# TODO.md - Project Claiming & Project Pages
+# TODO.md - Sponsor Dashboard & Bounty System
 
-**PRD Items:** `project-claiming-ownership`, `project-page-overview`, `project-page-funding`
+**PRD Items:** `bounties`, `sponsorship-funding-targets`, `sponsor-notifications`, `sponsor-repo-linking`
 
-This plan focuses on implementing the core project claiming flow and basic project pages.
+This plan focuses on building the sponsor experience and bounty system.
 
 ---
 
-## Phase 1: Project Claiming Flow ✓
+## Phase 1: Sponsor Dashboard ✓
 
-- [x] Create project search/discovery UI
-  - [x] Search input for GitHub/GitLab repo URL
-  - [x] Fetch repo metadata from provider API
-  - [x] Display repo info for confirmation
-- [x] Implement verification method selection
-  - [x] Token verification option (add file to repo)
-  - [ ] PR verification option (merge platform PR) - requires GitHub App
-  - [ ] OAuth verification option (admin access check) - requires OAuth config
-- [x] Create claim confirmation page
-  - [x] Show verification instructions
-  - [x] Poll for verification completion
-  - [x] Handle claim success/failure states
-- [x] Implement 7-day delayed payout notice
+- [x] Create sponsor dashboard page (`/sponsor/dashboard`)
+  - [x] Summary stats (total contributed, active sponsorships, projects supported)
+  - [x] List of active sponsorships with project info
+  - [x] Contribution history timeline
+- [x] Implement sponsor profile settings (`/sponsor/settings`)
+  - [x] Platform fee opt-in toggle
+  - [x] Notification preferences
+  - [x] Payment methods (Stripe stub)
+- [ ] Add sponsor badge to user profile (deferred - requires auth)
+  - [ ] Display total contributions
+  - [ ] Show supported projects count
 
-## Phase 2: Project Pages ✓
+## Phase 2: Bounty System (Partial)
 
-- [x] Create project listing page (`/projects`)
-  - [x] Grid/list view of claimed projects
-  - [x] Search and filter functionality
-  - [ ] Pagination (deferred - not needed until many projects)
-- [x] Create project detail page (`/projects/[owner]/[repo]`)
-  - [x] Project overview section
-  - [x] Funding summary (pool balance, sponsors)
-  - [x] Maintainer list (placeholder)
-  - [x] Status indicators (claimed, plan type)
-- [x] Create "My Projects" page (`/projects/my`)
-  - [x] List user's maintained projects (placeholder until auth)
-  - [x] Quick actions (claim new, manage existing)
+- [x] Create bounty data model extensions
+  - [x] Add bounty status workflow (open, claimed, completed, cancelled)
+  - [x] Link bounties to GitHub issues/PRs
+- [ ] Build bounty creation UI
+  - [ ] Create bounty from project page
+  - [ ] Select issue/PR from repo
+  - [ ] Set bounty amount and expiry
+- [x] Build bounty listing page (`/bounties`)
+  - [x] Filter by search query
+  - [x] Sort by newest, highest value, expiring soon
+- [ ] Create bounty detail view
+  - [ ] Show issue/PR info from GitHub
+  - [ ] Display bounty amount and status
+  - [ ] Claim workflow for contributors
 
-## Phase 3: Project Funding Tab
+## Phase 3: Bounty Integration
 
-- [ ] Create funding tab on project page
-  - [ ] Pool balance display
-  - [ ] Recent transactions list
-  - [ ] Sponsor button for visitors
-- [ ] Implement basic sponsorship flow (one-time)
-  - [ ] Amount selection
-  - [ ] Stripe checkout integration (stub)
+- [ ] Add bounties tab to project page
+  - [ ] List active bounties for project
+  - [ ] Show completed bounties history
+  - [ ] Quick create bounty action
+- [ ] Implement bounty claim flow
+  - [ ] Link claim to merged PR
+  - [ ] Verify PR author matches claimant
+  - [ ] Process payout on claim approval
+- [ ] Add bounty notifications
+  - [ ] Notify maintainers of new bounties
+  - [ ] Notify sponsors of bounty completion
+  - [ ] Notify contributors of claim status
 
 ---
 
 **Dependencies:**
-- GitHub OAuth must be configured for full claiming flow
-- Stripe must be configured for sponsorship payments
+- GitHub OAuth for issue/PR linking
+- Stripe for bounty payouts
+- Authentication must be working for user context
 
 **Next Steps After Completion:**
 - Implement recurring sponsorships
 - Add downstream allocation configuration
-- Build bounty system
+- Build governance/voting system
 
 ---
 
