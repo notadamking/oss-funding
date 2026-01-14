@@ -83,6 +83,7 @@ function ConfirmPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const claimWithOAuth = useMutation(api.projects.claimWithOAuth);
+  const claimWithToken = useMutation(api.projects.claimWithToken);
   const [repoData, setRepoData] = useState<{
     repo: ParsedRepo;
     metadata: RepoMetadata;
@@ -249,8 +250,28 @@ function ConfirmPageContent() {
       }
 
       if (data.verification === verificationToken) {
-        setClaimStatus("success");
-        setError(null);
+        // Token verified! Now claim the project
+        try {
+          await claimWithToken({
+            provider: repoData.repo.provider,
+            repoOwner: repoData.repo.owner,
+            repoName: repoData.repo.name,
+            repoUrl: repoData.metadata.url,
+            repoId: repoData.metadata.id,
+            name: repoData.metadata.name,
+            description: repoData.metadata.description ?? undefined,
+            isFork: repoData.metadata.isFork,
+            parentRepoId: repoData.metadata.parentRepo?.fullName,
+            topics: repoData.metadata.topics,
+            language: repoData.metadata.language ?? undefined,
+            stars: repoData.metadata.stars,
+          });
+          setClaimStatus("success");
+          setError(null);
+        } catch (claimErr) {
+          setClaimStatus("failed");
+          setError(claimErr instanceof Error ? claimErr.message : "Failed to claim project");
+        }
       } else {
         setClaimStatus("failed");
         setError(
@@ -263,7 +284,7 @@ function ConfirmPageContent() {
     } finally {
       setIsVerifying(false);
     }
-  }, [repoData, method, verificationToken]);
+  }, [repoData, method, verificationToken, claimWithToken]);
 
   const copyToClipboard = (text: string, label?: string) => {
     navigator.clipboard.writeText(text);
