@@ -71,3 +71,29 @@ All notable changes to the Open Source Sustainability Platform are documented he
   - Documented required environment variables:
     - AUTH_SECRET for session encryption
     - AUTH_GITHUB_ID and AUTH_GITHUB_SECRET for OAuth
+
+### Features
+
+- **2026-01-13:** Implemented Project Claiming Flow (Phase 1)
+  - Created repo URL parsing utilities (`lib/repo/parse-url.ts`)
+    - Supports GitHub and GitLab URLs in multiple formats
+    - Supports owner/repo shorthand (assumes GitHub)
+  - Created repo metadata fetching (`lib/repo/fetch-metadata.ts`)
+    - Fetches public repo info from GitHub/GitLab APIs
+    - Returns stars, forks, issues, language, topics, license
+  - Created `/api/repo` API route for server-side repo lookup
+  - Built project claim page (`/projects/claim`)
+    - Search input for GitHub/GitLab repo URL
+    - Displays repo info card with metadata
+    - Fork detection with warning about independent funding
+  - Built verification method selection page (`/projects/claim/verify`)
+    - Token verification (file in repo) - available
+    - PR verification - coming soon (requires GitHub App)
+    - OAuth verification - coming soon (requires OAuth config)
+    - 7-day delayed payout notice displayed
+  - Built claim confirmation page (`/projects/claim/confirm`)
+    - Shows verification instructions with token
+    - Copy-to-clipboard for token and commands
+    - Polls GitHub/GitLab raw file API for verification
+    - Success/failure state handling
+  - Added ShadCN components: input, label, alert

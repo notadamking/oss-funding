@@ -1,46 +1,62 @@
-# TODO.md - Initial Infrastructure Setup
+# TODO.md - Project Claiming & Project Pages
 
-**PRD Items:** `convex-database-setup`, `nextjs-frontend`, `effect-ts-integration`
+**PRD Items:** `project-claiming-ownership`, `project-page-overview`, `project-page-funding`
 
-This plan focuses on establishing the foundational infrastructure before implementing features.
-
----
-
-## Phase 1: Project Foundation
-
-- [x] Set up Next.js app with Tailwind CSS v4 in `apps/web`
-- [x] Install and configure ShadCN components
-- [x] Create base layout with navigation structure
-- [x] Set up Effect TS in the project
-
-## Phase 2: Convex Database Setup
-
-- [x] Initialize Convex project and configure with Next.js
-- [x] Create initial database schemas:
-  - [x] Users schema (maintainers, sponsors, admins)
-  - [x] Projects schema (claimed/unclaimed, metadata)
-  - [x] Funding schema (pools, allocations, transactions)
-  - [x] Bounties schema (issues, PRs, status)
-- [x] Set up Convex real-time sync with frontend
-
-## Phase 3: Authentication Foundation
-
-- [x] Set up OAuth2 authentication flow (scaffolding ready, requires env vars)
-- [x] Create authentication UI components (SignInButton, UserButton)
-- [x] Implement session management (useAuth hook ready)
+This plan focuses on implementing the core project claiming flow and basic project pages.
 
 ---
 
-**Configuration Required:**
-To enable GitHub OAuth, set these environment variables in Convex dashboard:
-- `AUTH_SECRET`: Generate with `openssl rand -base64 32`
-- `AUTH_GITHUB_ID`: From GitHub OAuth App
-- `AUTH_GITHUB_SECRET`: From GitHub OAuth App
+## Phase 1: Project Claiming Flow ✓
 
-**Next Steps:**
-- Configure GitHub OAuth credentials
-- Build project claiming flow
-- Create project pages
+- [x] Create project search/discovery UI
+  - [x] Search input for GitHub/GitLab repo URL
+  - [x] Fetch repo metadata from provider API
+  - [x] Display repo info for confirmation
+- [x] Implement verification method selection
+  - [x] Token verification option (add file to repo)
+  - [ ] PR verification option (merge platform PR) - requires GitHub App
+  - [ ] OAuth verification option (admin access check) - requires OAuth config
+- [x] Create claim confirmation page
+  - [x] Show verification instructions
+  - [x] Poll for verification completion
+  - [x] Handle claim success/failure states
+- [x] Implement 7-day delayed payout notice
+
+## Phase 2: Project Pages
+
+- [ ] Create project listing page (`/projects`)
+  - [ ] Grid/list view of claimed projects
+  - [ ] Search and filter functionality
+  - [ ] Pagination
+- [ ] Create project detail page (`/projects/[owner]/[repo]`)
+  - [ ] Project overview section
+  - [ ] Funding summary (pool balance, sponsors)
+  - [ ] Maintainer list
+  - [ ] Status indicators (claimed, plan type)
+- [ ] Create "My Projects" page (`/projects/my`)
+  - [ ] List user's maintained projects
+  - [ ] Quick actions (claim new, manage existing)
+
+## Phase 3: Project Funding Tab
+
+- [ ] Create funding tab on project page
+  - [ ] Pool balance display
+  - [ ] Recent transactions list
+  - [ ] Sponsor button for visitors
+- [ ] Implement basic sponsorship flow (one-time)
+  - [ ] Amount selection
+  - [ ] Stripe checkout integration (stub)
+
+---
+
+**Dependencies:**
+- GitHub OAuth must be configured for full claiming flow
+- Stripe must be configured for sponsorship payments
+
+**Next Steps After Completion:**
+- Implement recurring sponsorships
+- Add downstream allocation configuration
+- Build bounty system
 
 ---
 
