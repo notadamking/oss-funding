@@ -16,6 +16,11 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  SponsorModal,
+  PoolStats,
+  TransactionsList,
+} from "@/components/funding";
 
 interface PageProps {
   params: Promise<{
@@ -31,6 +36,22 @@ export default function ProjectDetailPage({ params }: PageProps) {
     repoOwner: owner,
     repoName: repo,
   });
+
+  // Only fetch funding data if we have a project
+  const fundingPool = useQuery(
+    api.funding.getPoolByProject,
+    project ? { projectId: project._id } : "skip"
+  );
+
+  const transactions = useQuery(
+    api.funding.getTransactionsByProject,
+    project ? { projectId: project._id, limit: 10 } : "skip"
+  );
+
+  const sponsorships = useQuery(
+    api.funding.getSponsorshipsByProject,
+    project ? { projectId: project._id, activeOnly: false } : "skip"
+  );
 
   if (project === undefined) {
     return (
@@ -86,6 +107,8 @@ export default function ProjectDetailPage({ params }: PageProps) {
     );
   }
 
+  const sponsorCount = sponsorships?.length ?? 0;
+
   return (
     <div className="container py-10">
       <div className="mb-8">
@@ -126,7 +149,10 @@ export default function ProjectDetailPage({ params }: PageProps) {
                   View Repository
                 </a>
               </Button>
-              <Button variant="outline">Sponsor This Project</Button>
+              <SponsorModal
+                projectName={`${owner}/${repo}`}
+                projectId={project._id}
+              />
             </div>
           </div>
         </div>
@@ -239,49 +265,10 @@ export default function ProjectDetailPage({ params }: PageProps) {
         </TabsContent>
 
         <TabsContent value="funding" className="space-y-6">
-          <div className="grid gap-4 md:grid-cols-3">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Pool Balance
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold">$0.00</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Available for payout
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Total Received
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold">$0.00</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  All-time contributions
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Total Paid Out
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold">$0.00</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  To maintainers
-                </p>
-              </CardContent>
-            </Card>
-          </div>
+          <PoolStats
+            pool={fundingPool}
+            isLoading={fundingPool === undefined}
+          />
 
           <Card>
             <CardHeader>
@@ -291,9 +278,10 @@ export default function ProjectDetailPage({ params }: PageProps) {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-muted-foreground text-center py-6">
-                No transactions yet
-              </p>
+              <TransactionsList
+                transactions={transactions}
+                isLoading={transactions === undefined}
+              />
             </CardContent>
           </Card>
 
@@ -305,12 +293,25 @@ export default function ProjectDetailPage({ params }: PageProps) {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-muted-foreground text-center py-6">
-                No sponsors yet.{" "}
-                <Button variant="link" className="p-0 h-auto">
-                  Be the first!
-                </Button>
-              </p>
+              {sponsorCount === 0 ? (
+                <div className="text-center py-6">
+                  <p className="text-muted-foreground mb-3">
+                    No sponsors yet. Be the first to support this project!
+                  </p>
+                  <SponsorModal
+                    projectName={`${owner}/${repo}`}
+                    projectId={project._id}
+                    trigger={<Button>Become a Sponsor</Button>}
+                  />
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    {sponsorCount} sponsor{sponsorCount !== 1 ? "s" : ""}
+                  </p>
+                  {/* TODO: Display sponsor avatars and details */}
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
