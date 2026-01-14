@@ -21,8 +21,7 @@ Create a platform to sustainably fund, coordinate, and manage open source softwa
   - Only users with **verified administrative access** to a repository (GitHub, GitLab, or other supported VCS) can claim the project.
   - Verification occurs via:
     1. **Token verification:** Platform generates a unique token that the maintainer must add to a repository file or signed commit/tag.
-    2. **Automated PR verification:** Platform generates a pull request with a verification file; merging confirms ownership.
-    3. **OAuth-based access check:** Platform verifies admin-level OAuth authorization on the repo.
+    2. **OAuth-based access check:** Platform verifies admin-level OAuth authorization on the repo (recommended).
   - Once verified, the project is officially registered with the claiming user as **primary maintainer** and optionally others as **maintainers** or **payout admins**.
 
 - **Fork Handling:**
@@ -72,9 +71,11 @@ Create a platform to sustainably fund, coordinate, and manage open source softwa
   - Paid projects can allocate a **percentage of incoming funds to all dependencies**, including unclaimed ones eligible to “join to claim.”
   - Allocation considers underfunding, number of maintainers, and historical contributions.
 
-- **Bounties:**
+- **PR Review Bounties (Maintainer-Only):**
   - PR bounties incentivize **review/acknowledgment**, not merging.
-  - Issue bounties claimable **only if issue closes with merged PR**; otherwise sponsors can award manually.
+  - Bounties are only visible and manageable by project maintainers.
+  - No public bounty listings; external contributors cannot claim bounties.
+  - **Note:** Issue bounties have been removed to preserve maintainer incentive alignment (see DECISIONS.md #005).
 
 - **Governance Signals / Advisory Voting:**
   - Sponsors provide input on priorities using **quadratic voting weighted by $ contribution**.
@@ -148,10 +149,12 @@ Each project has a **Project Page** serving as a hub for maintainers, sponsors, 
 ### 5.2 Sub-Pages & Tabs
 
 - **Issues:**
-  - All repo issues; shows bounties, attention tokens, status (open/merged/closed)
-  - Sponsors can post bounties and vote; maintainers see allocated $ and attention tokens
+  - All repo issues; shows attention tokens, status (open/merged/closed)
+  - Sponsors can vote with attention tokens (advisory signals); maintainers see allocated attention tokens
+  - **Note:** Issue bounties removed to preserve maintainer incentive alignment
 - **Pull Requests:**
-  - All PRs; shows bounties (for review/acknowledgment) and attention tokens
+  - All PRs; shows attention tokens and status
+  - Maintainers can create PR review bounties (maintainer-only, not publicly listed)
   - Maintainers see allocated $ and tokens; track PR status for bounty eligibility
 - **Funding & Allocation:**
   - Pool balance, downstream allocations (claimed/unclaimed dependencies)
@@ -159,8 +162,8 @@ Each project has a **Project Page** serving as a hub for maintainers, sponsors, 
 - **Governance / Advisory Signals:**
   - Quadratic voting results
   - Attention token heatmaps
-- **Bounties & Sponsorship Opportunities:**
-  - Active/completed bounties
+- **PR Review Bounties (Maintainer View Only):**
+  - Active/completed PR review bounties (visible only to maintainers)
   - Status of funds and expiry
 - **Badges & Embeds:**
   - Main embed with high-value metrics:
@@ -182,7 +185,7 @@ Each project has a **Project Page** serving as a hub for maintainers, sponsors, 
 
 - Funding dashboards: pool balance, payout splits, downstream allocations, historical contributions
 - Governance dashboards: quadratic voting, attention token heatmaps
-- Bounty dashboards: active/completed, expiry countdowns, sponsor vs. maintainer actions
+- PR Review Bounty dashboards (maintainer-only): active/completed, expiry countdowns
 
 ### 5.5 Project Metrics Examples
 

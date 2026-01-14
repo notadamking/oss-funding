@@ -4,17 +4,16 @@
       "id": "project-claiming-ownership",
       "category": "functional",
       "section": "2. Project Claiming & Ownership",
-      "description": "Allow users with verified admin access to claim projects via token, PR, or OAuth verification",
+      "description": "Allow users with verified admin access to claim projects via token or OAuth verification",
       "steps": [
         "Create project claiming UI flow",
         "Implement token verification method (add token to repo file or signed commit)",
-        "Implement automated PR verification method",
         "Implement OAuth-based access check for GitHub/GitLab",
         "Register claimed project with primary maintainer role",
         "Support adding maintainers and payout admins"
       ],
       "passes": true,
-      "notes": "UI complete: /projects/claim, /projects/claim/verify, /projects/claim/confirm. Token verification and OAuth verification implemented. PR verification pending GitHub App setup."
+      "notes": "UI complete: /projects/claim, /projects/claim/verify, /projects/claim/confirm. Token verification and OAuth verification implemented."
     },
     {
       "id": "oauth-verification",

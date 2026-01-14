@@ -51,18 +51,6 @@ const VERIFICATION_OPTIONS: VerificationOption[] = [
     available: true,
     recommendedFor: "Works without OAuth permissions",
   },
-  {
-    id: "pr",
-    title: "Pull Request Verification",
-    description: "We'll open a PR that you merge to verify ownership",
-    steps: [
-      "We create a PR adding a funding config file",
-      "Review and merge the PR to your default branch",
-      "Verification completes automatically on merge",
-    ],
-    available: false, // Requires GitHub App installation
-    recommendedFor: "Automated verification with PR review",
-  },
 ];
 
 function VerifyPageContent() {
