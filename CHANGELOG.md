@@ -97,3 +97,19 @@ All notable changes to the Open Source Sustainability Platform are documented he
     - Polls GitHub/GitLab raw file API for verification
     - Success/failure state handling
   - Added ShadCN components: input, label, alert
+
+- **2026-01-13:** Implemented Project Pages (Phase 2)
+  - Built project listing page (`/projects`)
+    - Grid view of claimed projects from Convex
+    - Client-side search filtering
+    - Empty state with CTA to claim projects
+  - Built project detail page (`/projects/[owner]/[repo]`)
+    - Overview tab with status, plan type, platform fee
+    - Funding tab with pool balance placeholders
+    - Maintainers tab (placeholder)
+    - Tabs navigation using ShadCN
+    - Handles unclaimed projects with claim CTA
+  - Built My Projects page (`/projects/my`)
+    - Auth-gated content
+    - Empty state for users with no projects
+    - Quick actions card

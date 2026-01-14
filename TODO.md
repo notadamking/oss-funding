@@ -22,20 +22,20 @@ This plan focuses on implementing the core project claiming flow and basic proje
   - [x] Handle claim success/failure states
 - [x] Implement 7-day delayed payout notice
 
-## Phase 2: Project Pages
+## Phase 2: Project Pages ✓
 
-- [ ] Create project listing page (`/projects`)
-  - [ ] Grid/list view of claimed projects
-  - [ ] Search and filter functionality
-  - [ ] Pagination
-- [ ] Create project detail page (`/projects/[owner]/[repo]`)
-  - [ ] Project overview section
-  - [ ] Funding summary (pool balance, sponsors)
-  - [ ] Maintainer list
-  - [ ] Status indicators (claimed, plan type)
-- [ ] Create "My Projects" page (`/projects/my`)
-  - [ ] List user's maintained projects
-  - [ ] Quick actions (claim new, manage existing)
+- [x] Create project listing page (`/projects`)
+  - [x] Grid/list view of claimed projects
+  - [x] Search and filter functionality
+  - [ ] Pagination (deferred - not needed until many projects)
+- [x] Create project detail page (`/projects/[owner]/[repo]`)
+  - [x] Project overview section
+  - [x] Funding summary (pool balance, sponsors)
+  - [x] Maintainer list (placeholder)
+  - [x] Status indicators (claimed, plan type)
+- [x] Create "My Projects" page (`/projects/my`)
+  - [x] List user's maintained projects (placeholder until auth)
+  - [x] Quick actions (claim new, manage existing)
 
 ## Phase 3: Project Funding Tab
 
