@@ -78,6 +78,38 @@ export const getByMaintainer = query({
 });
 
 /**
+ * Get projects for the currently authenticated user
+ */
+export const getMyProjects = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return [];
+    }
+
+    const maintainerLinks = await ctx.db
+      .query("projectMaintainers")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+
+    const projects = await Promise.all(
+      maintainerLinks.map(async (link) => {
+        const project = await ctx.db.get(link.projectId);
+        if (!project) return null;
+        return {
+          ...project,
+          maintainerRole: link.role,
+          payoutSplitPercent: link.payoutSplitPercent,
+        };
+      })
+    );
+
+    return projects.filter((p) => p !== null);
+  },
+});
+
+/**
  * Create a new unclaimed project (discovered via dependency scan)
  */
 export const createUnclaimed = mutation({

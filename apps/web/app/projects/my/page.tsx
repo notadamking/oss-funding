@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -16,8 +18,9 @@ import { useAuth } from "@/hooks/use-auth";
 
 export default function MyProjectsPage() {
   const { isAuthenticated, isLoading } = useAuth();
+  const projects = useQuery(api.projects.getMyProjects);
 
-  if (isLoading) {
+  if (isLoading || projects === undefined) {
     return (
       <div className="container py-10">
         <div className="text-center text-muted-foreground">Loading...</div>
@@ -49,17 +52,6 @@ export default function MyProjectsPage() {
       </div>
     );
   }
-
-  // TODO: Fetch user's projects from Convex once auth is fully configured
-  const projects: Array<{
-    _id: string;
-    repoOwner: string;
-    repoName: string;
-    description?: string;
-    status: string;
-    planType: string;
-    maintainerRole: string;
-  }> = [];
 
   return (
     <div className="container py-10">
