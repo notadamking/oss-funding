@@ -196,13 +196,13 @@ Each project has a **Project Page** serving as a hub for maintainers, sponsors, 
 
 ## 6. Tech Stack
 
-- **Backend:** TypeScript (Bun) / Effect TS / tRPC / Convex
-- **Database:** Convex (Postgres Sync Platform)
+- **Backend:** TypeScript (Bun) / Effect TS / Convex
+- **Database:** Convex (Postgres Sync Platform) [https://docs.convex.dev/quickstart/nextjs]
 - **Job Queues:** Convex Workpools
 - **Repository Integration:** GitHub / GitLab for claims, repo linking, issue/PR sync
 - **Payments:** Stripe
-- **Frontend:** React with Tailwind CSS v4 and ShadCN components
-- **Communication:** tRPC and SSE between front-end and back-end
+- **Frontend:** React with NextJS, Tailwind CSS v4, and ShadCN components
+- **Communication:** Convex tasks and SSE between front-end and back-end
 - **Security:** OAuth2, audit logs, observability/tracing via Effect TS, RBAC
 
 ---

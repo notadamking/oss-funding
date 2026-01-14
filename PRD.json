@@ -1,0 +1,475 @@
+{
+  "features": [
+    {
+      "id": "project-claiming-ownership",
+      "category": "functional",
+      "section": "2. Project Claiming & Ownership",
+      "description": "Allow users with verified admin access to claim projects via token, PR, or OAuth verification",
+      "steps": [
+        "Create project claiming UI flow",
+        "Implement token verification method (add token to repo file or signed commit)",
+        "Implement automated PR verification method",
+        "Implement OAuth-based access check for GitHub/GitLab",
+        "Register claimed project with primary maintainer role",
+        "Support adding maintainers and payout admins"
+      ],
+      "passes": false
+    },
+    {
+      "id": "fork-handling",
+      "category": "functional",
+      "section": "2. Project Claiming & Ownership",
+      "description": "Treat forks as independent projects with no inherited funding or badges",
+      "steps": [
+        "Detect when a project is a fork",
+        "Ensure forks do not inherit funding from parent",
+        "Ensure forks do not inherit badges from parent"
+      ],
+      "passes": false
+    },
+    {
+      "id": "payout-mechanism-delay",
+      "category": "functional",
+      "section": "2. Project Claiming & Ownership",
+      "description": "Implement 7-day delayed payout period for claimed projects",
+      "steps": [
+        "Create delayed payout queue system",
+        "Implement 7-day default delay for new claims",
+        "Free Plan: implement manual payout initiation",
+        "Paid Plan: implement automated allocation after delay",
+        "Support payout splits among maintainers (Paid Plan)",
+        "Implement max payout per period option",
+        "Create audit log for allocation changes",
+        "Send notifications to maintainers and sponsors"
+      ],
+      "passes": false
+    },
+    {
+      "id": "ownership-changes",
+      "category": "functional",
+      "section": "2. Project Claiming & Ownership",
+      "description": "Track ownership changes via webhooks and apply delayed payouts",
+      "steps": [
+        "Set up GitHub/GitLab webhooks for ownership events",
+        "Implement OAuth event tracking",
+        "Apply delayed payout to held funds on ownership change",
+        "Send notifications to previous and new maintainers"
+      ],
+      "passes": false
+    },
+    {
+      "id": "sponsorship-funding-targets",
+      "category": "functional",
+      "section": "3. Sponsorships",
+      "description": "Allow sponsors to fund individual projects and repo dependencies",
+      "steps": [
+        "Create sponsor funding UI",
+        "Implement funding for explicitly claimed projects",
+        "Implement funding for repo dependencies (manual selection)",
+        "Implement automated dependency funding (Paid Plan)",
+        "Prevent funding abstract categories of projects"
+      ],
+      "passes": false
+    },
+    {
+      "id": "platform-coordination-fee",
+      "category": "functional",
+      "section": "3. Sponsorships",
+      "description": "Implement 3% platform coordination fee with opt-in options",
+      "steps": [
+        "Auto opt-in sponsors to 3% coordination fee",
+        "Allow project owners to opt-in to 3% fee for platform",
+        "Ensure total remains 3% if both sponsor and project opt-in",
+        "Create fee management UI"
+      ],
+      "passes": false
+    },
+    {
+      "id": "sponsor-repo-linking",
+      "category": "functional",
+      "section": "3. Sponsorships",
+      "description": "Allow sponsors to link GitHub/GitLab repos to view dependency graphs",
+      "steps": [
+        "Implement GitHub/GitLab repo linking for sponsors",
+        "Build dependency graph visualization",
+        "Calculate and display sustainability risk per dependency",
+        "Show underfunded dependencies for automated funding (Paid Plan)"
+      ],
+      "passes": false
+    },
+    {
+      "id": "recurring-one-time-contributions",
+      "category": "functional",
+      "section": "3. Sponsorships",
+      "description": "Support recurring and one-time contributions with plan-based rules",
+      "steps": [
+        "Implement one-time contribution flow",
+        "Implement recurring contribution flow",
+        "Paid Plan: automated allocation to claimed/unclaimed dependencies",
+        "Free Plan: manual allocation by maintainers",
+        "Prevent buffer management for recurring plans"
+      ],
+      "passes": false
+    },
+    {
+      "id": "downstream-allocation",
+      "category": "functional",
+      "section": "3. Sponsorships",
+      "description": "Allow Paid projects to allocate percentage of funds to dependencies",
+      "steps": [
+        "Create downstream allocation configuration UI",
+        "Implement percentage allocation to all dependencies",
+        "Support allocation to unclaimed dependencies (join to claim)",
+        "Consider underfunding in allocation algorithm",
+        "Consider number of maintainers in allocation",
+        "Consider historical contributions in allocation"
+      ],
+      "passes": false
+    },
+    {
+      "id": "bounties",
+      "category": "functional",
+      "section": "3. Sponsorships",
+      "description": "Implement PR and issue bounties with claim rules",
+      "steps": [
+        "Create PR bounty system (incentivize review/acknowledgment)",
+        "Create issue bounty system",
+        "Issue bounty claimable only if issue closes with merged PR",
+        "Allow sponsors to manually award bounties"
+      ],
+      "passes": false
+    },
+    {
+      "id": "governance-signals-voting",
+      "category": "functional",
+      "section": "3. Sponsorships",
+      "description": "Implement quadratic voting weighted by $ contribution",
+      "steps": [
+        "Create quadratic voting system",
+        "Weight votes by sponsor contribution amount",
+        "Display voting results as advisory signals",
+        "Ensure maintainers retain full authority"
+      ],
+      "passes": false
+    },
+    {
+      "id": "attention-tokens",
+      "category": "functional",
+      "section": "3. Sponsorships",
+      "description": "Implement monthly attention tokens per sponsor tier",
+      "steps": [
+        "Define sponsor tiers with token allocations",
+        "Allocate tokens monthly per tier",
+        "Allow spending tokens on issues, PRs, or advisory votes",
+        "Limit to one spend per month per item",
+        "Reset tokens monthly (no rollover)"
+      ],
+      "passes": false
+    },
+    {
+      "id": "sponsor-notifications",
+      "category": "functional",
+      "section": "3. Sponsorships",
+      "description": "Send notifications to sponsors for funding events",
+      "steps": [
+        "Notify when new funds allocated",
+        "Notify when unclaimed projects become claimable",
+        "Notify when bounties or votes updated"
+      ],
+      "passes": false
+    },
+    {
+      "id": "maintainer-notifications",
+      "category": "functional",
+      "section": "3. Sponsorships",
+      "description": "Send notifications to maintainers for project events",
+      "steps": [
+        "Notify when new funds arrive",
+        "Notify when governance signals change",
+        "Notify when downstream allocations occur"
+      ],
+      "passes": false
+    },
+    {
+      "id": "paid-plan-sponsor-features",
+      "category": "functional",
+      "section": "3. Sponsorships",
+      "description": "Implement Paid Plan features for sponsors",
+      "steps": [
+        "Automated allocations to dependencies dashboard",
+        "Advisory analytics dashboard",
+        "Sustainability metrics dashboard",
+        "Historical pledge tracking",
+        "Audit reports"
+      ],
+      "passes": false
+    },
+    {
+      "id": "funding-flow-incoming",
+      "category": "functional",
+      "section": "4. Funding Flow & Payouts",
+      "description": "Credit funds to project pool and handle unclaimed projects",
+      "steps": [
+        "Credit incoming funds to project fund pool",
+        "Unclaimed projects: keep funds pending allocation",
+        "Make pending funds visible to sponsors"
+      ],
+      "passes": false
+    },
+    {
+      "id": "allocation-rules",
+      "category": "functional",
+      "section": "4. Funding Flow & Payouts",
+      "description": "Implement allocation rules for Free and Paid plans",
+      "steps": [
+        "Free Plan: manual distribution, no predefined splits",
+        "Free Plan: optional manual buffer",
+        "Paid Plan: predefined splits among maintainers",
+        "Paid Plan: max payout per period",
+        "Paid Plan: automatic downstream allocation",
+        "Paid Plan: allocation algorithm (underfunding, maintainers, history)",
+        "Create audit trail for all allocations"
+      ],
+      "passes": false
+    },
+    {
+      "id": "unclaimed-funds-lifecycle",
+      "category": "functional",
+      "section": "4. Funding Flow & Payouts",
+      "description": "Handle unclaimed funds with reminders and redirects",
+      "steps": [
+        "90 days: send reminder to maintainers",
+        "180 days: allow redirect to parent project (if funds from parent)",
+        "365 days: refund to sponsors or OSS fund"
+      ],
+      "passes": false
+    },
+    {
+      "id": "buffers",
+      "category": "functional",
+      "section": "4. Funding Flow & Payouts",
+      "description": "Implement optional buffer reserves for volatility smoothing",
+      "steps": [
+        "Paid Plan: minimal reserve for volatility smoothing",
+        "Free Plan: optional manual small buffers"
+      ],
+      "passes": false
+    },
+    {
+      "id": "funding-dashboards",
+      "category": "functional",
+      "section": "4. Funding Flow & Payouts",
+      "description": "Create dashboards for maintainers and sponsors",
+      "steps": [
+        "Maintainer dashboard: incoming funds, pending allocations, downstream changes",
+        "Sponsor dashboard: unclaimed funds, downstream allocations, refunds",
+        "Display total funds, allocations, downstream impact, pending/unclaimed"
+      ],
+      "passes": false
+    },
+    {
+      "id": "project-page-overview",
+      "category": "functional",
+      "section": "5.1 Project Pages - Overview",
+      "description": "Create project page with overview information",
+      "steps": [
+        "Display project name, description, repo link, tags, topics",
+        "Show status indicators (active, archived, forked, claimed/unclaimed)",
+        "Display key badges and embeds",
+        "Show maintainers with roles and contact info",
+        "Display funding summary (total, current pool, timeline)",
+        "Show sponsor summary (active, amounts, recurring vs one-time, signals)"
+      ],
+      "passes": false
+    },
+    {
+      "id": "project-page-issues",
+      "category": "functional",
+      "section": "5.2 Project Pages - Sub-Pages",
+      "description": "Create issues tab showing bounties and attention tokens",
+      "steps": [
+        "Display all repo issues",
+        "Show bounties, attention tokens, status for each issue",
+        "Allow sponsors to post bounties and vote",
+        "Show maintainers allocated $ and attention tokens"
+      ],
+      "passes": false
+    },
+    {
+      "id": "project-page-prs",
+      "category": "functional",
+      "section": "5.2 Project Pages - Sub-Pages",
+      "description": "Create pull requests tab showing bounties and tokens",
+      "steps": [
+        "Display all PRs",
+        "Show bounties (for review/acknowledgment) and tokens",
+        "Show maintainers allocated $ and tokens",
+        "Track PR status for bounty eligibility"
+      ],
+      "passes": false
+    },
+    {
+      "id": "project-page-funding",
+      "category": "functional",
+      "section": "5.2 Project Pages - Sub-Pages",
+      "description": "Create funding & allocation tab",
+      "steps": [
+        "Display pool balance",
+        "Show downstream allocations (claimed/unclaimed dependencies)",
+        "Display predefined splits and max payouts (Paid Plan)"
+      ],
+      "passes": false
+    },
+    {
+      "id": "project-page-governance",
+      "category": "functional",
+      "section": "5.2 Project Pages - Sub-Pages",
+      "description": "Create governance / advisory signals tab",
+      "steps": [
+        "Display quadratic voting results",
+        "Show attention token heatmaps"
+      ],
+      "passes": false
+    },
+    {
+      "id": "project-page-bounties",
+      "category": "functional",
+      "section": "5.2 Project Pages - Sub-Pages",
+      "description": "Create bounties & sponsorship opportunities tab",
+      "steps": [
+        "Display active bounties",
+        "Display completed bounties",
+        "Show status of funds and expiry"
+      ],
+      "passes": false
+    },
+    {
+      "id": "project-page-badges",
+      "category": "functional",
+      "section": "5.2 Project Pages - Sub-Pages",
+      "description": "Create badges & embeds with key metrics",
+      "steps": [
+        "Main embed: sustainability, bus factor, OSS risk, sponsored issues, dependency impact",
+        "Secondary badges: total funding, sponsors, sponsored issues, monthly contributions",
+        "Auto-updated SVG/Markdown generation",
+        "Link badges to project page"
+      ],
+      "passes": false
+    },
+    {
+      "id": "project-page-notifications",
+      "category": "functional",
+      "section": "5.3 Project Pages - Notifications",
+      "description": "Create notification system for project events",
+      "steps": [
+        "Maintainer notifications: new funds, pending allocations, bounties, downstream changes",
+        "Sponsor notifications: fund allocation, bounty eligibility, attention token updates",
+        "Visible audit trail on dashboards"
+      ],
+      "passes": false
+    },
+    {
+      "id": "project-page-visualizations",
+      "category": "functional",
+      "section": "5.4 Project Pages - Dashboards",
+      "description": "Create dashboards and visualizations",
+      "steps": [
+        "Funding dashboards: pool balance, payout splits, downstream, historical",
+        "Governance dashboards: quadratic voting, attention token heatmaps",
+        "Bounty dashboards: active/completed, expiry countdowns, sponsor vs maintainer actions"
+      ],
+      "passes": false
+    },
+    {
+      "id": "project-metrics",
+      "category": "functional",
+      "section": "5.5 Project Pages - Metrics",
+      "description": "Calculate and display project metrics",
+      "steps": [
+        "Sustainability/Runway: current pool / avg monthly spend",
+        "Bus Factor: number of critical maintainers with warning if <=1",
+        "OSS Risk Score: weighted sum of funding, maintainers, activity",
+        "Dependency Impact: number of dependent projects funded",
+        "Maintainer Activity Score: recent commits, merged PRs, issue resolutions"
+      ],
+      "passes": false
+    },
+    {
+      "id": "convex-database-setup",
+      "category": "infrastructure",
+      "section": "6. Tech Stack",
+      "description": "Set up Convex database with required schemas",
+      "steps": [
+        "Initialize Convex project",
+        "Create database schemas for projects, sponsors, funding, bounties",
+        "Set up Convex Workpools for job queues",
+        "Implement real-time sync with frontend"
+      ],
+      "passes": false
+    },
+    {
+      "id": "github-gitlab-integration",
+      "category": "infrastructure",
+      "section": "6. Tech Stack",
+      "description": "Integrate with GitHub and GitLab",
+      "steps": [
+        "Set up OAuth for GitHub",
+        "Set up OAuth for GitLab",
+        "Implement webhook handlers for repo events",
+        "Implement issue/PR sync"
+      ],
+      "passes": false
+    },
+    {
+      "id": "stripe-integration",
+      "category": "infrastructure",
+      "section": "6. Tech Stack",
+      "description": "Integrate Stripe for payments",
+      "steps": [
+        "Set up Stripe account connection",
+        "Implement one-time payments",
+        "Implement recurring subscriptions",
+        "Handle webhook events for payment status"
+      ],
+      "passes": false
+    },
+    {
+      "id": "nextjs-frontend",
+      "category": "infrastructure",
+      "section": "6. Tech Stack",
+      "description": "Build frontend with Next.js, Tailwind, and ShadCN",
+      "steps": [
+        "Set up Next.js app with Tailwind CSS v4",
+        "Install and configure ShadCN components",
+        "Create base layout and navigation",
+        "Implement responsive design"
+      ],
+      "passes": false
+    },
+    {
+      "id": "security-rbac",
+      "category": "infrastructure",
+      "section": "6. Tech Stack",
+      "description": "Implement security with OAuth2, audit logs, and RBAC",
+      "steps": [
+        "Set up OAuth2 authentication",
+        "Implement audit logging for all actions",
+        "Set up observability/tracing via Effect TS",
+        "Implement RBAC for maintainers, sponsors, payout admins"
+      ],
+      "passes": false
+    },
+    {
+      "id": "effect-ts-integration",
+      "category": "infrastructure",
+      "section": "6. Tech Stack",
+      "description": "Integrate Effect TS for type-safe async operations",
+      "steps": [
+        "Set up Effect TS in backend",
+        "Implement error handling patterns",
+        "Set up observability and tracing"
+      ],
+      "passes": false
+    }
+  ]
+}
