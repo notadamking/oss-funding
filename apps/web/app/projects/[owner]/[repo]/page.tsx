@@ -21,6 +21,11 @@ import {
   PoolStats,
   TransactionsList,
 } from "@/components/funding";
+import {
+  CreateBountyModal,
+  BountyList,
+  BountyStats,
+} from "@/components/bounties";
 
 interface PageProps {
   params: Promise<{
@@ -51,6 +56,11 @@ export default function ProjectDetailPage({ params }: PageProps) {
   const sponsorships = useQuery(
     api.funding.getSponsorshipsByProject,
     project ? { projectId: project._id, activeOnly: false } : "skip"
+  );
+
+  const bounties = useQuery(
+    api.bounties.getByProject,
+    project ? { projectId: project._id } : "skip"
   );
 
   if (project === undefined) {
@@ -108,6 +118,7 @@ export default function ProjectDetailPage({ params }: PageProps) {
   }
 
   const sponsorCount = sponsorships?.length ?? 0;
+  const openBountyCount = bounties?.filter((b) => b.status === "open").length ?? 0;
 
   return (
     <div className="container py-10">
@@ -162,6 +173,14 @@ export default function ProjectDetailPage({ params }: PageProps) {
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="funding">Funding</TabsTrigger>
+          <TabsTrigger value="bounties">
+            Bounties
+            {openBountyCount > 0 && (
+              <Badge variant="secondary" className="ml-2">
+                {openBountyCount}
+              </Badge>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="maintainers">Maintainers</TabsTrigger>
         </TabsList>
 
@@ -312,6 +331,64 @@ export default function ProjectDetailPage({ params }: PageProps) {
                   {/* TODO: Display sponsor avatars and details */}
                 </div>
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="bounties" className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-semibold">Bounties</h2>
+              <p className="text-sm text-muted-foreground">
+                Rewards for contributing to this project
+              </p>
+            </div>
+            <CreateBountyModal
+              projectId={project._id}
+              projectName={`${owner}/${repo}`}
+            />
+          </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Bounty Stats</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <BountyStats bounties={bounties} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Open Bounties</CardTitle>
+              <CardDescription>
+                Contribute to earn these rewards
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <BountyList
+                bounties={bounties?.filter((b) => b.status === "open")}
+                isLoading={bounties === undefined}
+                emptyMessage="No open bounties. Create one to incentivize contributions!"
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Completed Bounties</CardTitle>
+              <CardDescription>
+                Previously claimed and paid bounties
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <BountyList
+                bounties={bounties?.filter(
+                  (b) => b.status === "paid" || b.status === "claimed"
+                )}
+                isLoading={bounties === undefined}
+                emptyMessage="No completed bounties yet"
+              />
             </CardContent>
           </Card>
         </TabsContent>

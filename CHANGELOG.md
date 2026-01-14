@@ -148,3 +148,19 @@ All notable changes to the Open Source Sustainability Platform are documented he
     - Bounty cards with amount, status, target type
     - How bounties work explainer section
   - Added `listOpen` query to bounties.ts Convex functions
+
+- **2026-01-13:** Implemented Bounty Creation & Project Integration
+  - Created bounty components (`components/bounties/`)
+    - CreateBountyModal: Full bounty creation flow with GitHub API integration
+    - BountyList: Reusable list component with status badges
+    - BountyStats: Summary stats (open count, total value, paid)
+  - Added Bounties tab to project detail page
+    - Shows open bounties and completed bounties
+    - Quick create bounty action
+    - Fetches bounties from Convex in real-time
+  - CreateBountyModal features:
+    - Target type selection (issue or PR)
+    - Fetch issue/PR details from GitHub API
+    - Preset amounts ($25-$500) + custom amount
+    - Expiry date configuration
+    - Escrow notice for fund handling

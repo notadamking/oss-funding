@@ -20,34 +20,35 @@ This plan focuses on building the sponsor experience and bounty system.
   - [ ] Display total contributions
   - [ ] Show supported projects count
 
-## Phase 2: Bounty System (Partial)
+## Phase 2: Bounty System ✓
 
 - [x] Create bounty data model extensions
   - [x] Add bounty status workflow (open, claimed, completed, cancelled)
   - [x] Link bounties to GitHub issues/PRs
-- [ ] Build bounty creation UI
-  - [ ] Create bounty from project page
-  - [ ] Select issue/PR from repo
-  - [ ] Set bounty amount and expiry
+- [x] Build bounty creation UI
+  - [x] Create bounty from project page (CreateBountyModal)
+  - [x] Select issue/PR from repo (fetches from GitHub API)
+  - [x] Set bounty amount and expiry
 - [x] Build bounty listing page (`/bounties`)
   - [x] Filter by search query
   - [x] Sort by newest, highest value, expiring soon
-- [ ] Create bounty detail view
+- [ ] Create bounty detail view (deferred)
   - [ ] Show issue/PR info from GitHub
   - [ ] Display bounty amount and status
   - [ ] Claim workflow for contributors
 
-## Phase 3: Bounty Integration
+## Phase 3: Bounty Integration ✓
 
-- [ ] Add bounties tab to project page
-  - [ ] List active bounties for project
-  - [ ] Show completed bounties history
-  - [ ] Quick create bounty action
-- [ ] Implement bounty claim flow
+- [x] Add bounties tab to project page
+  - [x] List active bounties for project
+  - [x] Show completed bounties history
+  - [x] Quick create bounty action
+  - [x] Bounty stats (open count, total value, total paid)
+- [ ] Implement bounty claim flow (deferred - requires auth)
   - [ ] Link claim to merged PR
   - [ ] Verify PR author matches claimant
   - [ ] Process payout on claim approval
-- [ ] Add bounty notifications
+- [ ] Add bounty notifications (deferred - requires auth)
   - [ ] Notify maintainers of new bounties
   - [ ] Notify sponsors of bounty completion
   - [ ] Notify contributors of claim status
