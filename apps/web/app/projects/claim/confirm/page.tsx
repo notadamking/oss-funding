@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -228,8 +229,9 @@ function ConfirmPageContent() {
     }
   }, [repoData, method, verificationToken]);
 
-  const copyToClipboard = (text: string) => {
+  const copyToClipboard = (text: string, label?: string) => {
     navigator.clipboard.writeText(text);
+    toast.success(label ? `${label} copied to clipboard` : "Copied to clipboard");
   };
 
   if (isLoading) {
@@ -403,7 +405,7 @@ function ConfirmPageContent() {
                       variant="outline"
                       size="sm"
                       className="mt-2"
-                      onClick={() => copyToClipboard(JSON.stringify({ verification: verificationToken }, null, 2))}
+                      onClick={() => copyToClipboard(JSON.stringify({ verification: verificationToken }, null, 2), "JSON")}
                     >
                       Copy JSON
                     </Button>
@@ -429,7 +431,8 @@ function ConfirmPageContent() {
                       className="mt-2"
                       onClick={() =>
                         copyToClipboard(
-                          `mkdir -p .well-known && echo '${JSON.stringify({ verification: verificationToken })}' > .well-known/oss-funding.json && git add .well-known/oss-funding.json && git commit -m "Add OSS funding verification" && git push`
+                          `mkdir -p .well-known && echo '${JSON.stringify({ verification: verificationToken })}' > .well-known/oss-funding.json && git add .well-known/oss-funding.json && git commit -m "Add OSS funding verification" && git push`,
+                          "Commands"
                         )
                       }
                     >
