@@ -8,10 +8,10 @@ This plan focuses on establishing the foundational infrastructure before impleme
 
 ## Phase 1: Project Foundation
 
-- [ ] Set up Next.js app with Tailwind CSS v4 in `apps/web`
-- [ ] Install and configure ShadCN components
-- [ ] Create base layout with navigation structure
-- [ ] Set up Effect TS in the project
+- [x] Set up Next.js app with Tailwind CSS v4 in `apps/web`
+- [x] Install and configure ShadCN components
+- [x] Create base layout with navigation structure
+- [x] Set up Effect TS in the project
 
 ## Phase 2: Convex Database Setup
 
