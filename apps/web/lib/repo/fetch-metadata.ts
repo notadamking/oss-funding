@@ -14,6 +14,7 @@ export interface RepoMetadata {
   url: string;
   homepage: string | null;
   language: string | null;
+  defaultBranch: string;
   stars: number;
   forks: number;
   openIssues: number;
@@ -100,6 +101,7 @@ async function fetchGitHubMetadata(
         url: data.html_url,
         homepage: data.homepage,
         language: data.language,
+        defaultBranch: data.default_branch ?? "main",
         stars: data.stargazers_count,
         forks: data.forks_count,
         openIssues: data.open_issues_count,
@@ -179,6 +181,7 @@ async function fetchGitLabMetadata(
         url: data.web_url,
         homepage: null,
         language: null, // GitLab doesn't include language in basic API
+        defaultBranch: data.default_branch ?? "main",
         stars: data.star_count,
         forks: data.forks_count,
         openIssues: data.open_issues_count ?? 0,

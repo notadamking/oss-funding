@@ -207,24 +207,35 @@ function ConfirmPageContent() {
   }, [provider, owner, name, method, router, oauthVerified, oauthToken, claimWithOAuth, isClaimingProject]);
 
   const checkVerification = useCallback(async () => {
-    if (!repoData || method !== "token") return;
+    if (!repoData || method !== "token" || !verificationToken) return;
 
     setIsVerifying(true);
     setClaimStatus("verifying");
+    setError(null);
 
     try {
+      // Use the default branch from metadata, fallback to common defaults
+      const branch = repoData.metadata.defaultBranch || "main";
+
       // Check if the verification file exists in the repo
+      // Add cache-busting timestamp to avoid GitHub's CDN cache
+      const cacheBuster = Date.now();
       const fileUrl =
         repoData.repo.provider === "github"
-          ? `https://raw.githubusercontent.com/${repoData.repo.owner}/${repoData.repo.name}/HEAD/.well-known/oss-funding.json`
-          : `https://gitlab.com/${repoData.repo.owner}/${repoData.repo.name}/-/raw/HEAD/.well-known/oss-funding.json`;
+          ? `https://raw.githubusercontent.com/${repoData.repo.owner}/${repoData.repo.name}/${branch}/.well-known/oss-funding.json?t=${cacheBuster}`
+          : `https://gitlab.com/${repoData.repo.owner}/${repoData.repo.name}/-/raw/${branch}/.well-known/oss-funding.json?t=${cacheBuster}`;
 
-      const response = await fetch(fileUrl);
+      const response = await fetch(fileUrl, {
+        cache: "no-store",
+        headers: {
+          "Cache-Control": "no-cache",
+        },
+      });
 
       if (!response.ok) {
         setClaimStatus("pending");
         setError(
-          "Verification file not found. Please add .well-known/oss-funding.json and try again."
+          `Verification file not found on branch '${branch}'. Please add .well-known/oss-funding.json and push to ${branch}.`
         );
         return;
       }
@@ -239,7 +250,7 @@ function ConfirmPageContent() {
         } else {
           setClaimStatus("failed");
           setError(
-            "Verification token mismatch. Please ensure the file contains the exact token in the 'verification' field."
+            `Token mismatch. Expected: "${verificationToken.slice(0, 20)}..." but found: "${String(jsonContent.verification || "").slice(0, 20)}..."`
           );
         }
       } catch {
