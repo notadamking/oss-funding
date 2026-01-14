@@ -26,6 +26,8 @@ import {
   BountyList,
   BountyStats,
 } from "@/components/bounties";
+import { DownstreamSettings, DependencyTree } from "@/components/allocation";
+import { GovernanceTab } from "@/components/governance";
 
 interface PageProps {
   params: Promise<{
@@ -78,11 +80,7 @@ export default function ProjectDetailPage({ params }: PageProps) {
       <div className="container max-w-2xl py-10">
         <Alert>
           <AlertDescription>
-            This project has not been claimed yet.{" "}
-            <Link href="/projects/claim" className="underline">
-              Claim it now
-            </Link>{" "}
-            if you are a maintainer.
+            This project has not been claimed yet. <Link href="/projects/claim" className="underline">Claim it now</Link> if you are a maintainer.
           </AlertDescription>
         </Alert>
         <div className="mt-6">
@@ -181,6 +179,8 @@ export default function ProjectDetailPage({ params }: PageProps) {
               </Badge>
             )}
           </TabsTrigger>
+          <TabsTrigger value="dependencies">Dependencies</TabsTrigger>
+          <TabsTrigger value="governance">Governance</TabsTrigger>
           <TabsTrigger value="maintainers">Maintainers</TabsTrigger>
         </TabsList>
 
@@ -194,11 +194,26 @@ export default function ProjectDetailPage({ params }: PageProps) {
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-bold capitalize">{project.status}</p>
-                {project.claimedAt && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Claimed {new Date(project.claimedAt).toLocaleDateString()}
-                  </p>
-                )}
+                {project.claimedAt && (() => {
+                  const claimedDate = new Date(project.claimedAt);
+                  const waitingPeriodEnd = new Date(project.claimedAt + 7 * 24 * 60 * 60 * 1000);
+                  const now = new Date();
+                  const isInWaitingPeriod = now < waitingPeriodEnd;
+                  const daysRemaining = Math.ceil((waitingPeriodEnd.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
+
+                  return (
+                    <>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Claimed {claimedDate.toLocaleDateString()}
+                      </p>
+                      {isInWaitingPeriod && (
+                        <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                          {daysRemaining} day{daysRemaining !== 1 ? 's' : ''} until payouts enabled
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
               </CardContent>
             </Card>
 
@@ -238,6 +253,14 @@ export default function ProjectDetailPage({ params }: PageProps) {
               </CardContent>
             </Card>
           </div>
+
+          {project.claimedAt && new Date() < new Date(project.claimedAt + 7 * 24 * 60 * 60 * 1000) && (
+            <Alert>
+              <AlertDescription>
+                This project was recently claimed. Payouts will be enabled after a 7-day waiting period to ensure verification integrity.
+              </AlertDescription>
+            </Alert>
+          )}
 
           {project.isFork && (
             <Alert>
@@ -391,6 +414,29 @@ export default function ProjectDetailPage({ params }: PageProps) {
               />
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="dependencies" className="space-y-6">
+          <div>
+            <h2 className="text-xl font-semibold">Downstream Funding</h2>
+            <p className="text-sm text-muted-foreground">
+              Share funding with the open source projects you depend on
+            </p>
+          </div>
+
+          <DownstreamSettings
+            projectId={project._id}
+            projectName={`${owner}/${repo}`}
+          />
+
+          <DependencyTree projectId={project._id} />
+        </TabsContent>
+
+        <TabsContent value="governance" className="space-y-6">
+          <GovernanceTab
+            projectId={project._id}
+            projectName={`${owner}/${repo}`}
+          />
         </TabsContent>
 
         <TabsContent value="maintainers" className="space-y-6">
