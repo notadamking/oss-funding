@@ -43,7 +43,7 @@ const VERIFICATION_OPTIONS: VerificationOption[] = [
     title: "File Verification",
     description: "Add a verification file to your repository",
     steps: [
-      "Create a file named .oss-funding-verify in your repo root",
+      "Create .well-known/oss-funding.json in your repo",
       "Add the verification token we provide to the file",
       "Commit and push to your default branch",
       "Click verify once the file is pushed",

@@ -20,7 +20,7 @@ Create a platform to sustainably fund, coordinate, and manage open source softwa
 - **Claiming a Project:**
   - Only users with **verified administrative access** to a repository (GitHub, GitLab, or other supported VCS) can claim the project.
   - Verification occurs via:
-    1. **Token verification:** Platform generates a unique token that the maintainer must add to a repository file or signed commit/tag.
+    1. **Token verification:** Platform generates a unique token that the maintainer must add to `.well-known/oss-funding.json` in their repository.
     2. **OAuth-based access check:** Platform verifies admin-level OAuth authorization on the repo (recommended).
   - Once verified, the project is officially registered with the claiming user as **primary maintainer** and optionally others as **maintainers** or **payout admins**.
 

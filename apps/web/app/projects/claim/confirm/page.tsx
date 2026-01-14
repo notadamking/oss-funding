@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import type { ParsedRepo, RepoMetadata } from "@/lib/repo";
 
-type VerificationMethod = "token" | "pr" | "oauth";
+type VerificationMethod = "token" | "oauth";
 type ClaimStatus = "pending" | "verifying" | "success" | "failed";
 
 interface OAuthVerificationData {
@@ -188,28 +188,36 @@ function ConfirmPageContent() {
       // Check if the verification file exists in the repo
       const fileUrl =
         repoData.repo.provider === "github"
-          ? `https://raw.githubusercontent.com/${repoData.repo.owner}/${repoData.repo.name}/HEAD/.oss-funding-verify`
-          : `https://gitlab.com/${repoData.repo.owner}/${repoData.repo.name}/-/raw/HEAD/.oss-funding-verify`;
+          ? `https://raw.githubusercontent.com/${repoData.repo.owner}/${repoData.repo.name}/HEAD/.well-known/oss-funding.json`
+          : `https://gitlab.com/${repoData.repo.owner}/${repoData.repo.name}/-/raw/HEAD/.well-known/oss-funding.json`;
 
       const response = await fetch(fileUrl);
 
       if (!response.ok) {
         setClaimStatus("pending");
         setError(
-          "Verification file not found. Please add the file and try again."
+          "Verification file not found. Please add .well-known/oss-funding.json and try again."
         );
         return;
       }
 
       const content = await response.text();
 
-      if (content.trim().includes(verificationToken)) {
-        setClaimStatus("success");
-        setError(null);
-      } else {
+      try {
+        const jsonContent = JSON.parse(content);
+        if (jsonContent.verification === verificationToken) {
+          setClaimStatus("success");
+          setError(null);
+        } else {
+          setClaimStatus("failed");
+          setError(
+            "Verification token mismatch. Please ensure the file contains the exact token in the 'verification' field."
+          );
+        }
+      } catch {
         setClaimStatus("failed");
         setError(
-          "Verification token mismatch. Please ensure the file contains the exact token."
+          "Invalid JSON format. Please ensure the file is valid JSON with a 'verification' field."
         );
       }
     } catch (err) {
@@ -382,26 +390,23 @@ function ConfirmPageContent() {
                       Step 1: Create the verification file
                     </h4>
                     <p className="text-sm text-muted-foreground mb-2">
-                      Create a file named{" "}
+                      Create{" "}
                       <code className="bg-muted px-1 py-0.5 rounded">
-                        .oss-funding-verify
+                        .well-known/oss-funding.json
                       </code>{" "}
-                      in the root of your repository with the following content:
+                      in your repository with the following content:
                     </p>
-                    <div className="flex gap-2">
-                      <Input
-                        value={verificationToken}
-                        readOnly
-                        className="font-mono text-sm"
-                      />
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => copyToClipboard(verificationToken)}
-                      >
-                        Copy
-                      </Button>
+                    <div className="bg-muted p-3 rounded-md font-mono text-sm">
+                      <pre>{JSON.stringify({ verification: verificationToken }, null, 2)}</pre>
                     </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-2"
+                      onClick={() => copyToClipboard(JSON.stringify({ verification: verificationToken }, null, 2))}
+                    >
+                      Copy JSON
+                    </Button>
                   </div>
 
                   <div>
@@ -409,11 +414,12 @@ function ConfirmPageContent() {
                       Step 2: Commit and push
                     </h4>
                     <div className="bg-muted p-3 rounded-md font-mono text-sm space-y-1">
+                      <p>mkdir -p .well-known</p>
                       <p>
-                        echo &quot;{verificationToken}&quot; &gt;
-                        .oss-funding-verify
+                        echo &apos;{JSON.stringify({ verification: verificationToken })}&apos; &gt;
+                        .well-known/oss-funding.json
                       </p>
-                      <p>git add .oss-funding-verify</p>
+                      <p>git add .well-known/oss-funding.json</p>
                       <p>git commit -m &quot;Add OSS funding verification&quot;</p>
                       <p>git push</p>
                     </div>
@@ -423,7 +429,7 @@ function ConfirmPageContent() {
                       className="mt-2"
                       onClick={() =>
                         copyToClipboard(
-                          `echo "${verificationToken}" > .oss-funding-verify && git add .oss-funding-verify && git commit -m "Add OSS funding verification" && git push`
+                          `mkdir -p .well-known && echo '${JSON.stringify({ verification: verificationToken })}' > .well-known/oss-funding.json && git add .well-known/oss-funding.json && git commit -m "Add OSS funding verification" && git push`
                         )
                       }
                     >
@@ -451,32 +457,6 @@ function ConfirmPageContent() {
                     <AlertDescription>{error}</AlertDescription>
                   </Alert>
                 )}
-              </CardContent>
-            </Card>
-          )}
-
-          {method === "pr" && (
-            <Card className="mb-6">
-              <CardHeader>
-                <CardTitle>Pull Request Verification</CardTitle>
-                <CardDescription>
-                  This verification method is not yet available
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Alert>
-                  <AlertDescription>
-                    PR verification requires GitHub App installation, which is
-                    coming soon. Please use File Verification for now.
-                  </AlertDescription>
-                </Alert>
-                <Button
-                  variant="outline"
-                  className="mt-4"
-                  onClick={() => router.back()}
-                >
-                  Choose Different Method
-                </Button>
               </CardContent>
             </Card>
           )}
