@@ -27,6 +27,18 @@ interface VerificationOption {
 
 const VERIFICATION_OPTIONS: VerificationOption[] = [
   {
+    id: "oauth",
+    title: "OAuth Verification",
+    description: "Verify via your GitHub admin access",
+    steps: [
+      "Authorize OSS Funding to check your repository permissions",
+      "We verify you have admin access to the repository",
+      "Instant verification - no file changes needed",
+    ],
+    available: true,
+    recommendedFor: "Instant verification for repo admins",
+  },
+  {
     id: "token",
     title: "File Verification",
     description: "Add a verification file to your repository",
@@ -37,7 +49,7 @@ const VERIFICATION_OPTIONS: VerificationOption[] = [
       "Click verify once the file is pushed",
     ],
     available: true,
-    recommendedFor: "Quick and simple verification",
+    recommendedFor: "Works without OAuth permissions",
   },
   {
     id: "pr",
@@ -50,18 +62,6 @@ const VERIFICATION_OPTIONS: VerificationOption[] = [
     ],
     available: false, // Requires GitHub App installation
     recommendedFor: "Automated verification with PR review",
-  },
-  {
-    id: "oauth",
-    title: "OAuth Verification",
-    description: "Verify via your GitHub/GitLab admin access",
-    steps: [
-      "Connect your GitHub/GitLab account",
-      "We check if you have admin access to the repository",
-      "Instant verification if you have permissions",
-    ],
-    available: false, // Requires OAuth to be configured
-    recommendedFor: "Instant verification for repo admins",
   },
 ];
 

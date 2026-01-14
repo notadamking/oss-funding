@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
+import { getAuthUserId } from "@convex-dev/auth/server";
 
 /**
  * List all claimed projects
@@ -219,6 +220,145 @@ export const completeClaim = mutation({
     });
 
     return { success: true };
+  },
+});
+
+/**
+ * Claim a project via OAuth verification
+ * Creates the project if it doesn't exist and claims it in one step
+ */
+export const claimWithOAuth = mutation({
+  args: {
+    provider: v.string(),
+    repoOwner: v.string(),
+    repoName: v.string(),
+    repoUrl: v.string(),
+    repoId: v.string(),
+    name: v.string(),
+    description: v.optional(v.string()),
+    isFork: v.boolean(),
+    parentRepoId: v.optional(v.string()),
+    topics: v.optional(v.array(v.string())),
+    language: v.optional(v.string()),
+    stars: v.optional(v.number()),
+    // OAuth verification data
+    githubUsername: v.string(),
+    githubUserId: v.number(),
+    verifiedAt: v.number(),
+  },
+  handler: async (ctx, args) => {
+    // Get the authenticated user ID using Convex Auth
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Not authenticated");
+    }
+
+    // Get the user from the database
+    const user = await ctx.db.get(userId);
+    if (!user) {
+      throw new Error("User not found in database");
+    }
+
+    const now = Date.now();
+
+    // Check if project already exists
+    let project = await ctx.db
+      .query("projects")
+      .withIndex("by_repo", (q) =>
+        q
+          .eq("provider", args.provider)
+          .eq("repoOwner", args.repoOwner)
+          .eq("repoName", args.repoName)
+      )
+      .unique();
+
+    let projectId;
+
+    if (project) {
+      // Project exists, check if it can be claimed
+      if (project.status === "claimed") {
+        throw new Error("Project is already claimed");
+      }
+
+      projectId = project._id;
+
+      // Update existing project with claim info
+      await ctx.db.patch(projectId, {
+        status: "claimed",
+        claimedAt: now,
+        claimedBy: user._id,
+        verificationMethod: "oauth",
+        topics: args.topics,
+        language: args.language,
+        stars: args.stars,
+        updatedAt: now,
+      });
+    } else {
+      // Create new project
+      projectId = await ctx.db.insert("projects", {
+        provider: args.provider,
+        repoOwner: args.repoOwner,
+        repoName: args.repoName,
+        repoUrl: args.repoUrl,
+        repoId: args.repoId,
+        name: args.name,
+        description: args.description,
+        topics: args.topics,
+        language: args.language,
+        stars: args.stars,
+        isFork: args.isFork,
+        parentRepoId: args.parentRepoId,
+        status: "claimed",
+        claimedAt: now,
+        claimedBy: user._id,
+        verificationMethod: "oauth",
+        planType: "free",
+        platformFeeOptIn: false,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      // Create funding pool
+      await ctx.db.insert("fundingPools", {
+        projectId,
+        availableBalance: 0,
+        pendingBalance: 0,
+        bufferBalance: 0,
+        totalReceived: 0,
+        totalPaidOut: 0,
+        updatedAt: now,
+      });
+    }
+
+    // Add user as primary maintainer (if not already)
+    const existingMaintainer = await ctx.db
+      .query("projectMaintainers")
+      .withIndex("by_project_and_user", (q) =>
+        q.eq("projectId", projectId).eq("userId", user._id)
+      )
+      .first();
+
+    if (!existingMaintainer) {
+      await ctx.db.insert("projectMaintainers", {
+        projectId,
+        userId: user._id,
+        role: "primary",
+        addedAt: now,
+      });
+    }
+
+    // Create notification for the user
+    await ctx.db.insert("notifications", {
+      userId: user._id,
+      type: "project_claimed",
+      title: "Project Claimed Successfully",
+      message: `You have successfully claimed ${args.repoOwner}/${args.repoName} via GitHub OAuth verification.`,
+      projectId,
+      read: false,
+      createdAt: now,
+    });
+
+    return { projectId, success: true };
   },
 });
 

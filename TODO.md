@@ -1,70 +1,44 @@
-# TODO.md - Sponsor Dashboard & Bounty System
+# TODO.md - OAuth Verification for Project Claiming
 
-**PRD Items:** `bounties`, `sponsorship-funding-targets`, `sponsor-notifications`, `sponsor-repo-linking`
+## PRD Reference
+- `oauth-verification` (PRD.json)
+- `project-claiming-ownership` (PRD.json - step 4)
 
-This plan focuses on building the sponsor experience and bounty system.
+## Implementation Plan
 
----
+### Phase 1: Backend Infrastructure
+- [x] Update PRD.json with OAuth verification feature
+- [x] Configure GitHub OAuth flow with `repo` scope for permission checks
+- [x] Create `/api/github/verify-oauth` endpoint to initiate OAuth flow
+- [x] Create `/api/github/verify-callback` endpoint to handle callback and verify admin access
 
-## Phase 1: Sponsor Dashboard ✓
+### Phase 2: Convex Backend
+- [x] Add `githubCredentials` table to schema for OAuth token storage
+- [x] Add `claimWithOAuth` mutation in `convex/projects.ts`
+- [x] Create `convex/github.ts` with credential management functions
+- [x] Fix user lookup to use `getAuthUserId` from @convex-dev/auth/server
 
-- [x] Create sponsor dashboard page (`/sponsor/dashboard`)
-  - [x] Summary stats (total contributed, active sponsorships, projects supported)
-  - [x] List of active sponsorships with project info
-  - [x] Contribution history timeline
-- [x] Implement sponsor profile settings (`/sponsor/settings`)
-  - [x] Platform fee opt-in toggle
-  - [x] Notification preferences
-  - [x] Payment methods (Stripe stub)
-- [ ] Add sponsor badge to user profile (deferred - requires auth)
-  - [ ] Display total contributions
-  - [ ] Show supported projects count
+### Phase 3: Frontend Integration
+- [x] Enable OAuth verification option in `/projects/claim/verify` page
+- [x] Implement OAuth verification flow in `/projects/claim/confirm` page
+- [x] Add user feedback for success/failure states
+- [x] Display GitHub username after successful verification
+- [x] Add browser-compatible base64url decoding for verification token
 
-## Phase 2: Bounty System ✓
+### Phase 4: Edge Cases & Polish
+- [x] Handle no admin access gracefully (redirect with error message)
+- [x] Handle expired state tokens (10 minute expiry)
+- [x] Handle GitHub API errors
+- [x] Add appropriate error messages for all failure cases
+- [x] Support separate `GITHUB_VERIFY_CLIENT_ID`/`GITHUB_VERIFY_CLIENT_SECRET` for verification OAuth app
 
-- [x] Create bounty data model extensions
-  - [x] Add bounty status workflow (open, claimed, completed, cancelled)
-  - [x] Link bounties to GitHub issues/PRs
-- [x] Build bounty creation UI
-  - [x] Create bounty from project page (CreateBountyModal)
-  - [x] Select issue/PR from repo (fetches from GitHub API)
-  - [x] Set bounty amount and expiry
-- [x] Build bounty listing page (`/bounties`)
-  - [x] Filter by search query
-  - [x] Sort by newest, highest value, expiring soon
-- [ ] Create bounty detail view (deferred)
-  - [ ] Show issue/PR info from GitHub
-  - [ ] Display bounty amount and status
-  - [ ] Claim workflow for contributors
+## Status: Complete ✓
 
-## Phase 3: Bounty Integration ✓
+All items complete. OAuth verification is now fully functional as a verification method for claiming projects.
 
-- [x] Add bounties tab to project page
-  - [x] List active bounties for project
-  - [x] Show completed bounties history
-  - [x] Quick create bounty action
-  - [x] Bounty stats (open count, total value, total paid)
-- [ ] Implement bounty claim flow (deferred - requires auth)
-  - [ ] Link claim to merged PR
-  - [ ] Verify PR author matches claimant
-  - [ ] Process payout on claim approval
-- [ ] Add bounty notifications (deferred - requires auth)
-  - [ ] Notify maintainers of new bounties
-  - [ ] Notify sponsors of bounty completion
-  - [ ] Notify contributors of claim status
+### Configuration
+Requires a separate GitHub OAuth App with callback URL `/api/github/verify-callback`:
+- `GITHUB_VERIFY_CLIENT_ID` - Client ID for verification OAuth app
+- `GITHUB_VERIFY_CLIENT_SECRET` - Client secret for verification OAuth app
 
----
-
-**Dependencies:**
-- GitHub OAuth for issue/PR linking
-- Stripe for bounty payouts
-- Authentication must be working for user context
-
-**Next Steps After Completion:**
-- Implement recurring sponsorships
-- Add downstream allocation configuration
-- Build governance/voting system
-
----
-
-*Created: 2026-01-13*
+Falls back to `AUTH_GITHUB_ID`/`AUTH_GITHUB_SECRET` if dedicated credentials not set.

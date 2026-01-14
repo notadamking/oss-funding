@@ -1,57 +1,10 @@
 import { defineSchema, defineTable } from "convex/server";
+import { authTables } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 
 export default defineSchema({
-
-  // ============================================
-  // Users & Authentication
-  // ============================================
-
-  /**
-   * Users table - stores all platform users
-   * Can have multiple roles: maintainer, sponsor, admin
-   */
-  users: defineTable({
-    // External identity (from OAuth)
-    externalId: v.string(), // e.g., GitHub user ID
-    provider: v.string(), // "github" | "gitlab"
-
-    // Profile information
-    email: v.string(),
-    name: v.string(),
-    avatarUrl: v.optional(v.string()),
-    username: v.string(), // GitHub/GitLab username
-
-    // Platform roles
-    roles: v.array(v.union(
-      v.literal("maintainer"),
-      v.literal("sponsor"),
-      v.literal("admin")
-    )),
-
-    // Sponsor tier (if sponsor role)
-    sponsorTier: v.optional(v.union(
-      v.literal("free"),
-      v.literal("paid")
-    )),
-
-    // Attention tokens (reset monthly)
-    attentionTokens: v.optional(v.number()),
-    attentionTokensResetAt: v.optional(v.number()), // timestamp
-
-    // Settings
-    notificationPreferences: v.optional(v.object({
-      email: v.boolean(),
-      inApp: v.boolean(),
-    })),
-
-    // Timestamps
-    createdAt: v.number(),
-    updatedAt: v.number(),
-  })
-    .index("by_external_id", ["provider", "externalId"])
-    .index("by_email", ["email"])
-    .index("by_username", ["username"]),
+  // Include auth tables from convex-auth
+  ...authTables,
 
   // ============================================
   // Projects
@@ -365,6 +318,28 @@ export default defineSchema({
     .index("by_project", ["projectId"])
     .index("by_voter", ["voterId"])
     .index("by_target", ["projectId", "targetType", "targetId"]),
+
+  // ============================================
+  // OAuth Credentials
+  // ============================================
+
+  /**
+   * GitHub credentials - stores OAuth tokens for API access
+   * Used for OAuth verification of project ownership
+   */
+  githubCredentials: defineTable({
+    userId: v.id("users"),
+    accessToken: v.string(),
+    // GitHub username for display/caching
+    githubUsername: v.optional(v.string()),
+    // Token metadata
+    scope: v.optional(v.string()),
+    tokenType: v.optional(v.string()),
+    // Timestamps
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["userId"]),
 
   // ============================================
   // Notifications
