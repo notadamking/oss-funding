@@ -40,3 +40,23 @@ All notable changes to the Open Source Sustainability Platform are documented he
   - Created base layout with Header and Footer components
   - Built landing page with hero, features, and CTA sections
   - Set up Effect TS with runtime, error types, and utility functions
+
+- **2026-01-13:** Completed Phase 2 - Convex Database Setup
+  - Created comprehensive schema.ts with 11 tables:
+    - users: OAuth identity, roles, sponsor tiers, attention tokens
+    - projects: repo info, claim status, verification, metrics
+    - projectMaintainers: join table with roles and payout splits
+    - projectDependencies: upstream/downstream relationships
+    - fundingPools: balances per project
+    - sponsorships: recurring and one-time commitments
+    - transactions: immutable audit log
+    - pendingPayouts: delayed payout queue
+    - bounties: issue/PR rewards
+    - votes: quadratic governance voting
+    - notifications: user alerts
+  - Created ConvexClientProvider for Next.js integration
+  - Implemented Convex functions:
+    - projects.ts: listing, claiming, verification flow
+    - users.ts: OAuth upsert, roles, notifications
+    - funding.ts: pools, transactions, sponsorships
+    - bounties.ts: create, claim, payout, cancel

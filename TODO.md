@@ -15,13 +15,13 @@ This plan focuses on establishing the foundational infrastructure before impleme
 
 ## Phase 2: Convex Database Setup
 
-- [ ] Initialize Convex project and configure with Next.js
-- [ ] Create initial database schemas:
-  - [ ] Users schema (maintainers, sponsors, admins)
-  - [ ] Projects schema (claimed/unclaimed, metadata)
-  - [ ] Funding schema (pools, allocations, transactions)
-  - [ ] Bounties schema (issues, PRs, status)
-- [ ] Set up Convex real-time sync with frontend
+- [x] Initialize Convex project and configure with Next.js
+- [x] Create initial database schemas:
+  - [x] Users schema (maintainers, sponsors, admins)
+  - [x] Projects schema (claimed/unclaimed, metadata)
+  - [x] Funding schema (pools, allocations, transactions)
+  - [x] Bounties schema (issues, PRs, status)
+- [x] Set up Convex real-time sync with frontend
 
 ## Phase 3: Authentication Foundation
 
