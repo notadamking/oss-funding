@@ -28,3 +28,7 @@ All notable changes to the Open Source Sustainability Platform are documented he
 
 - Turborepo monorepo initialized with Bun package manager
 - Initial project structure: `apps/web`, `apps/docs`, `packages/ui`, `packages/eslint-config`, `packages/typescript-config`
+- **2026-01-13:** Initialized Convex for real-time database
+  - Added convex dependency to apps/web
+  - Generated initial Convex TypeScript types
+  - Set up project structure for database schemas
