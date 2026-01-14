@@ -217,22 +217,24 @@ function ConfirmPageContent() {
       // Use the default branch from metadata, fallback to common defaults
       const branch = repoData.metadata.defaultBranch || "main";
 
-      // Check if the verification file exists in the repo
-      // Add cache-busting timestamp to avoid GitHub's CDN cache
-      const cacheBuster = Date.now();
-      const fileUrl =
-        repoData.repo.provider === "github"
-          ? `https://raw.githubusercontent.com/${repoData.repo.owner}/${repoData.repo.name}/${branch}/.well-known/oss-funding.json?t=${cacheBuster}`
-          : `https://gitlab.com/${repoData.repo.owner}/${repoData.repo.name}/-/raw/${branch}/.well-known/oss-funding.json?t=${cacheBuster}`;
-
-      const response = await fetch(fileUrl, {
-        cache: "no-store",
-        headers: {
-          "Cache-Control": "no-cache",
-        },
+      // Use our API route to avoid CORS issues with raw.githubusercontent.com
+      const params = new URLSearchParams({
+        provider: repoData.repo.provider,
+        owner: repoData.repo.owner,
+        repo: repoData.repo.name,
+        branch,
       });
 
+      const response = await fetch(`/api/verify-file?${params}`);
+      const data = await response.json();
+
       if (!response.ok) {
+        setClaimStatus("pending");
+        setError(data.error || "Failed to check verification file.");
+        return;
+      }
+
+      if (!data.found) {
         setClaimStatus("pending");
         setError(
           `Verification file not found on branch '${branch}'. Please add .well-known/oss-funding.json and push to ${branch}.`
@@ -240,23 +242,19 @@ function ConfirmPageContent() {
         return;
       }
 
-      const content = await response.text();
+      if (data.error) {
+        setClaimStatus("failed");
+        setError(data.error);
+        return;
+      }
 
-      try {
-        const jsonContent = JSON.parse(content);
-        if (jsonContent.verification === verificationToken) {
-          setClaimStatus("success");
-          setError(null);
-        } else {
-          setClaimStatus("failed");
-          setError(
-            `Token mismatch. Expected: "${verificationToken.slice(0, 20)}..." but found: "${String(jsonContent.verification || "").slice(0, 20)}..."`
-          );
-        }
-      } catch {
+      if (data.verification === verificationToken) {
+        setClaimStatus("success");
+        setError(null);
+      } else {
         setClaimStatus("failed");
         setError(
-          "Invalid JSON format. Please ensure the file is valid JSON with a 'verification' field."
+          `Token mismatch. Expected: "${verificationToken.slice(0, 20)}..." but found: "${String(data.verification || "").slice(0, 20)}..."`
         );
       }
     } catch (err) {
