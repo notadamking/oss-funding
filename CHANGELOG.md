@@ -60,3 +60,14 @@ All notable changes to the Open Source Sustainability Platform are documented he
     - users.ts: OAuth upsert, roles, notifications
     - funding.ts: pools, transactions, sponsorships
     - bounties.ts: create, claim, payout, cancel
+
+- **2026-01-13:** Completed Phase 3 - Authentication Foundation
+  - Installed @convex-dev/auth for OAuth integration
+  - Created authentication UI components:
+    - SignInButton: GitHub OAuth sign-in button
+    - UserButton: User dropdown menu with avatar
+  - Created useAuth hook for authentication state
+  - Updated Header to show auth state (sign-in or user menu)
+  - Documented required environment variables:
+    - AUTH_SECRET for session encryption
+    - AUTH_GITHUB_ID and AUTH_GITHUB_SECRET for OAuth

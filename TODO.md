@@ -25,16 +25,22 @@ This plan focuses on establishing the foundational infrastructure before impleme
 
 ## Phase 3: Authentication Foundation
 
-- [ ] Set up OAuth2 authentication flow
-- [ ] Create authentication UI components (login, signup)
-- [ ] Implement session management
+- [x] Set up OAuth2 authentication flow (scaffolding ready, requires env vars)
+- [x] Create authentication UI components (SignInButton, UserButton)
+- [x] Implement session management (useAuth hook ready)
 
 ---
 
-**Next Steps After Completion:**
-- Implement GitHub/GitLab OAuth integration
-- Create project claiming flow
-- Build project pages
+**Configuration Required:**
+To enable GitHub OAuth, set these environment variables in Convex dashboard:
+- `AUTH_SECRET`: Generate with `openssl rand -base64 32`
+- `AUTH_GITHUB_ID`: From GitHub OAuth App
+- `AUTH_GITHUB_SECRET`: From GitHub OAuth App
+
+**Next Steps:**
+- Configure GitHub OAuth credentials
+- Build project claiming flow
+- Create project pages
 
 ---
 

@@ -13,8 +13,12 @@ import {
 } from "@/components/ui/navigation-menu";
 import { cn } from "@/lib/utils";
 import { forwardRef } from "react";
+import { useAuth } from "@/hooks/use-auth";
+import { SignInButton, UserButton } from "@/components/auth";
 
 export function Header() {
+  const { isAuthenticated, isLoading } = useAuth();
+
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-14 max-w-screen-2xl items-center">
@@ -86,12 +90,20 @@ export function Header() {
         </div>
         <div className="flex flex-1 items-center justify-end space-x-2">
           <nav className="flex items-center space-x-2">
-            <Button variant="ghost" asChild>
-              <Link href="/login">Sign In</Link>
-            </Button>
-            <Button asChild>
-              <Link href="/signup">Get Started</Link>
-            </Button>
+            {isLoading ? (
+              <Button variant="ghost" disabled>
+                Loading...
+              </Button>
+            ) : isAuthenticated ? (
+              <UserButton />
+            ) : (
+              <>
+                <SignInButton variant="ghost" />
+                <Button asChild>
+                  <Link href="/projects/claim">Get Started</Link>
+                </Button>
+              </>
+            )}
           </nav>
         </div>
       </div>
