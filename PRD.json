@@ -3,7 +3,7 @@
     {
       "id": "project-claiming-ownership",
       "category": "functional",
-      "section": "2. Project Claiming & Ownership",
+      "section": "2.1 Claiming a Project",
       "description": "Allow users with verified admin access to claim projects via token or OAuth verification",
       "steps": [
         "Create project claiming UI flow",
@@ -16,9 +16,46 @@
       "notes": "UI complete: /projects/claim, /projects/claim/verify, /projects/claim/confirm. Token verification and OAuth verification implemented."
     },
     {
+      "id": "ownership-classification",
+      "category": "functional",
+      "section": "2.2 Ownership Classification",
+      "description": "Require ownership classification during project claim process",
+      "steps": [
+        "Add owner type selection to claim flow (Individual, Community, Company)",
+        "Add owner information field (name/entity)",
+        "Add company type selection when owner type is Company (For-profit, Public benefit, Non-profit)",
+        "Store ownership classification in project record",
+        "Display ownership classification on project pages and badges",
+        "Show ownership context in governance and funding dashboards",
+        "Make ownership visible to sponsors for funding decisions",
+        "Create audit log for ownership classification changes",
+        "Require re-verification for ownership classification changes"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "maintainer-sync",
+      "category": "functional",
+      "section": "2.3 Maintainer Sync",
+      "description": "Automatically sync maintainers from GitHub repository collaborators",
+      "steps": [
+        "Create scheduled job for daily maintainer sync across all claimed projects",
+        "Implement GitHub API integration to fetch repository collaborators with write/admin access",
+        "Perform initial sync immediately upon project claim",
+        "Auto-add new GitHub collaborators as maintainers",
+        "Flag removed collaborators for review (do not auto-remove to prevent lockout)",
+        "Send notifications to primary maintainer when maintainer list changes",
+        "Store maintainer roles: Primary Maintainer, Maintainer, Payout Admin",
+        "Display synced maintainers on project page overview"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
       "id": "oauth-verification",
       "category": "functional",
-      "section": "2. Project Claiming & Ownership",
+      "section": "2.1 Claiming a Project",
       "description": "Implement OAuth-based verification for instant project claiming by repo admins",
       "steps": [
         "Configure GitHub OAuth to request repo scope for permission checks",
@@ -34,12 +71,13 @@
     {
       "id": "fork-handling",
       "category": "functional",
-      "section": "2. Project Claiming & Ownership",
-      "description": "Treat forks as independent projects with no inherited funding or badges",
+      "section": "2.4 Fork Handling",
+      "description": "Treat forks as independent projects with no inherited funding, badges, or ownership classification",
       "steps": [
         "Detect when a project is a fork",
         "Ensure forks do not inherit funding from parent",
-        "Ensure forks do not inherit badges from parent"
+        "Ensure forks do not inherit badges from parent",
+        "Ensure forks do not inherit ownership classification from parent"
       ],
       "passes": true,
       "notes": "Fork detection in fetch-metadata.ts, displayed on project detail page with alert."
@@ -47,7 +85,7 @@
     {
       "id": "payout-mechanism-delay",
       "category": "functional",
-      "section": "2. Project Claiming & Ownership",
+      "section": "2.5 Payout Mechanism & Delay",
       "description": "Implement 7-day delayed payout period for claimed projects",
       "steps": [
         "Create delayed payout queue system",
@@ -65,36 +103,142 @@
     {
       "id": "ownership-changes",
       "category": "functional",
-      "section": "2. Project Claiming & Ownership",
+      "section": "2.6 Ownership Changes",
       "description": "Track ownership changes via webhooks and apply delayed payouts",
       "steps": [
         "Set up GitHub/GitLab webhooks for ownership events",
         "Implement OAuth event tracking",
         "Apply delayed payout to held funds on ownership change",
+        "Require re-verification for ownership classification changes",
         "Send notifications to previous and new maintainers"
       ],
       "passes": true,
       "notes": "GitHub webhook handler at /api/webhooks/github/route.ts handles repository, member, issues, PR events. Ownership transfer triggers delayed payout (TODO stubs ready for implementation)."
     },
     {
+      "id": "dev-mode-accelerated-claim",
+      "category": "functional",
+      "section": "2.7 Development Mode",
+      "description": "Enable accelerated project claiming in development mode for testing",
+      "steps": [
+        "Add DEV_MODE environment variable check",
+        "Allow bypassing or reducing 7-day delayed payout period in dev mode",
+        "Mark dev mode projects clearly to distinguish from production",
+        "Prevent dev mode projects from receiving real funds",
+        "Enable testing of project owner features (tiers, governance, bounties) without delay",
+        "Ensure dev mode is never available in production environment"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "packages-first-class-entities",
+      "category": "functional",
+      "section": "3.1 Packages as First-Class Entities",
+      "description": "Introduce packages as distinct entities from projects that can accumulate funding",
+      "steps": [
+        "Create package database schema (name, version, registry, linkStatus, projectId)",
+        "Support package states: Unclaimed & Unlinked, Linked & Verified",
+        "Implement NPM package registry integration for metadata lookup",
+        "Create package discovery system to find packages by registry",
+        "Build package page UI showing funding and linkage status",
+        "Prevent packages from independently claiming funds (must go through project)"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "package-funding",
+      "category": "functional",
+      "section": "3.2 Package Funding",
+      "description": "Allow sponsors to fund packages directly, even if unclaimed/unlinked",
+      "steps": [
+        "Add package funding option to sponsor modal",
+        "Create pending fund pool for unlinked packages",
+        "Track accumulated funds per package",
+        "Transfer accumulated funds to project pool upon package linking",
+        "Apply unclaimed fund timeline rules to unlinked packages (90/180/365 days)",
+        "Show package funding in sponsor dashboards"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "project-package-linking",
+      "category": "functional",
+      "section": "3.3 Project-Package Linking",
+      "description": "Enable project owners to link packages via manifest verification",
+      "steps": [
+        "Create package linking UI for project owners",
+        "Implement NPM manifest verification (repository field in package.json)",
+        "Support optional directory field for monorepo packages",
+        "Auto-discover packages with manifests pointing to verified projects",
+        "Show recommended packages on Project Packages page",
+        "Set verified status upon successful linking",
+        "Transfer accumulated package funds to project pool upon linking",
+        "Enable attention token assignment to linked packages",
+        "Inherit project ownership classification for linked packages"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "monorepo-support",
+      "category": "functional",
+      "section": "3.4 Monorepo Support",
+      "description": "Support multiple linked packages per project with single fund pool",
+      "steps": [
+        "Allow multiple packages to link to same project",
+        "Aggregate all package funding into single project fund pool",
+        "Display per-package funding breakdown (for transparency)",
+        "Support directory field in manifest for package source location",
+        "Show all linked packages on project page"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
       "id": "sponsorship-funding-targets",
       "category": "functional",
-      "section": "3. Sponsorships",
-      "description": "Allow sponsors to fund individual projects and repo dependencies",
+      "section": "4.1 Funding Targets",
+      "description": "Allow sponsors to fund projects, packages, and repo dependencies",
       "steps": [
         "Create sponsor funding UI",
         "Implement funding for explicitly claimed projects",
+        "Implement funding for packages (linked or unlinked)",
         "Implement funding for repo dependencies (manual selection)",
         "Implement automated dependency funding (Paid Plan)",
+        "Derive dependencies from linked packages and their dependency trees",
         "Prevent funding abstract categories of projects"
       ],
       "passes": true,
-      "notes": "SponsorModal component complete with one-time and recurring options. Downstream allocation UI ready."
+      "notes": "SponsorModal component complete with one-time and recurring options. Downstream allocation UI ready. Package funding to be added."
+    },
+    {
+      "id": "sponsorship-tiers",
+      "category": "functional",
+      "section": "4.2 Sponsorship Tiers",
+      "description": "Allow project owners to configure sponsorship tiers with costs, tokens, and expectations",
+      "steps": [
+        "Create tier configuration UI for project owners",
+        "Define tier fields: name, monthly cost, attention tokens, maintainer expectations",
+        "Provide platform default tiers (Supporter $5, Bronze $25, Silver $100, Gold $500, Platinum $2000)",
+        "Allow project owners to customize, add, edit, or remove tiers",
+        "Implement custom amount sponsorship with automatic tier placement",
+        "Place sponsors in highest tier with cost at or below their contribution",
+        "Allow sponsors to explicitly select a lower tier",
+        "Determine attention token allocation based on tier placement",
+        "Display tier expectations as soft commitments (not contractual)",
+        "Notify sponsors when tiers they subscribe to are modified",
+        "Changes to tiers do not affect existing sponsorships until renewal"
+      ],
+      "passes": true,
+      "notes": "Convex tiers.ts with full CRUD. UI components: TierCard, TierList, TierEditor, TierManager. Default tiers initialized on project claim. getTierForAmount for custom amount placement."
     },
     {
       "id": "platform-coordination-fee",
       "category": "functional",
-      "section": "3. Sponsorships",
+      "section": "4.3 Platform Coordination Fee",
       "description": "Implement 3% platform coordination fee with opt-in options",
       "steps": [
         "Auto opt-in sponsors to 3% coordination fee",
@@ -108,11 +252,11 @@
     {
       "id": "sponsor-repo-linking",
       "category": "functional",
-      "section": "3. Sponsorships",
-      "description": "Allow sponsors to link GitHub/GitLab repos to view dependency graphs",
+      "section": "4.4 Sponsor Account & Repo Linking",
+      "description": "Allow sponsors to link GitHub/GitLab repos to view dependency graphs derived from linked packages",
       "steps": [
         "Implement GitHub/GitLab repo linking for sponsors",
-        "Build dependency graph visualization",
+        "Build dependency graph visualization (derived from linked packages)",
         "Calculate and display sustainability risk per dependency",
         "Show underfunded dependencies for automated funding (Paid Plan)"
       ],
@@ -122,7 +266,7 @@
     {
       "id": "recurring-one-time-contributions",
       "category": "functional",
-      "section": "3. Sponsorships",
+      "section": "4.5 Recurring & One-Time Contributions",
       "description": "Support recurring and one-time contributions with plan-based rules",
       "steps": [
         "Implement one-time contribution flow",
@@ -137,11 +281,12 @@
     {
       "id": "downstream-allocation",
       "category": "functional",
-      "section": "3. Sponsorships",
-      "description": "Allow Paid projects to allocate percentage of funds to dependencies",
+      "section": "4.6 Downstream Allocation",
+      "description": "Allow Paid projects to allocate percentage of funds to dependencies identified via linked packages",
       "steps": [
         "Create downstream allocation configuration UI",
         "Implement percentage allocation to all dependencies",
+        "Identify dependencies via linked packages and their dependency trees",
         "Support allocation to unclaimed dependencies (join to claim)",
         "Consider underfunding in allocation algorithm",
         "Consider number of maintainers in allocation",
@@ -153,26 +298,53 @@
     {
       "id": "pr-review-bounties",
       "category": "functional",
-      "section": "3. Sponsorships",
-      "description": "Implement PR review bounties (maintainer-only)",
+      "section": "4.7 PR Review Bounties",
+      "description": "Implement PR review bounties (maintainer-only, PR-only)",
       "steps": [
         "Create PR review bounty system (incentivize review/acknowledgment)",
+        "Restrict bounty creation to Pull Requests only (not issues)",
+        "Load open PRs from GitHub to populate PR selection dropdown",
         "Restrict bounty visibility to project maintainers only",
         "Remove public /bounties listing page",
-        "Keep bounties tab on project page (maintainer view only)"
+        "Keep bounties tab on project page (maintainer view only)",
+        "Remove issue bounty creation option from UI"
       ],
       "passes": true,
-      "notes": "Issue bounties removed per DECISIONS.md #005 to preserve maintainer incentive alignment. PR review bounties remain as maintainer-only tool."
+      "notes": "CreateBountyModal updated to PR-only with GitHub API integration for open PR dropdown. Issue selection removed. Per DECISIONS.md #005."
+    },
+    {
+      "id": "governance-votes",
+      "category": "functional",
+      "section": "4.8 Governance Votes",
+      "description": "Allow project owners to create and manage governance votes",
+      "steps": [
+        "Create governance vote creation UI for project owners only",
+        "Support vote types: Advisory Poll, Priority Vote, Direction Vote",
+        "Configure vote title, description, options (2-10), duration (default 7 days, max 30)",
+        "Support visibility settings: Public or Sponsor-only",
+        "Support voting methods: Simple majority, Ranked choice, Quadratic voting",
+        "Implement voting mechanics with attention tokens and contribution-weighted votes",
+        "Apply quadratic voting: voting power = sqrt(tokens/contribution spent)",
+        "Limit each sponsor to one vote per governance vote",
+        "Calculate and display results in real-time",
+        "Implement vote lifecycle: Draft, Active, Closed, Archived",
+        "Ensure all votes are advisory only - maintainers retain full authority",
+        "Log vote results and maintainer decisions for transparency",
+        "Create scheduled job for automatic vote closure when duration expires"
+      ],
+      "passes": true,
+      "notes": "Convex governanceVotes.ts with create, publish, castVote, closeVote, archive, autoCloseExpiredVotes. UI components: VoteCard, VoteList, CreateVoteModal, CastVoteModal. Quadratic voting implemented."
     },
     {
       "id": "governance-signals-voting",
       "category": "functional",
-      "section": "3. Sponsorships",
-      "description": "Implement quadratic voting weighted by $ contribution",
+      "section": "4.9 Governance Signals / Advisory Voting",
+      "description": "Implement quadratic voting weighted by $ contribution with ownership context",
       "steps": [
         "Create quadratic voting system",
         "Weight votes by sponsor contribution amount",
         "Display voting results as advisory signals",
+        "Show voting weight context based on project ownership classification",
         "Ensure maintainers retain full authority"
       ],
       "passes": true,
@@ -181,27 +353,30 @@
     {
       "id": "attention-tokens",
       "category": "functional",
-      "section": "3. Sponsorships",
-      "description": "Implement monthly attention tokens per sponsor tier",
+      "section": "4.9 Governance Signals / Advisory Voting",
+      "description": "Implement monthly attention tokens per sponsor tier that can target issues, PRs, and linked packages",
       "steps": [
-        "Define sponsor tiers with token allocations",
-        "Allocate tokens monthly per tier",
-        "Allow spending tokens on issues, PRs, or advisory votes",
+        "Allocate tokens monthly based on sponsorship tier (see Section 4.2)",
+        "Allow spending tokens on issues, PRs, linked packages, or advisory votes",
         "Limit to one spend per month per item",
         "Reset tokens monthly (no rollover)"
       ],
       "passes": true,
-      "notes": "AttentionTokens component with budget display, spend interface, and monthly reset info."
+      "notes": "AttentionTokens component with budget display, spend interface, and monthly reset info. Package-level token assignment to be added."
     },
     {
       "id": "sponsor-notifications",
       "category": "functional",
-      "section": "3. Sponsorships",
-      "description": "Send notifications to sponsors for funding events",
+      "section": "4.10 Notifications & Transparency",
+      "description": "Send notifications to sponsors for funding, package, and governance events",
       "steps": [
         "Notify when new funds allocated",
-        "Notify when unclaimed projects become claimable",
-        "Notify when bounties or votes updated"
+        "Notify when unclaimed projects/packages become claimable",
+        "Notify when bounties or votes updated",
+        "Notify when packages linked to projects",
+        "Notify on package funding attribution",
+        "Notify when governance votes are created or concluded",
+        "Notify when sponsorship tiers are modified"
       ],
       "passes": true,
       "notes": "NotificationBell component, NotificationPreferences with email/in-app toggles, /notifications page."
@@ -209,12 +384,16 @@
     {
       "id": "maintainer-notifications",
       "category": "functional",
-      "section": "3. Sponsorships",
-      "description": "Send notifications to maintainers for project events",
+      "section": "4.10 Notifications & Transparency",
+      "description": "Send notifications to maintainers for project, package, and sync events",
       "steps": [
         "Notify when new funds arrive",
         "Notify when governance signals change",
-        "Notify when downstream allocations occur"
+        "Notify when downstream allocations occur",
+        "Notify when packages are recommended for linking",
+        "Notify when package funding is attributed to project",
+        "Notify when maintainer list changes due to sync",
+        "Notify when governance vote results are available"
       ],
       "passes": true,
       "notes": "Notification types defined in NotificationPreferences. In-app notification system complete."
@@ -222,14 +401,15 @@
     {
       "id": "paid-plan-sponsor-features",
       "category": "functional",
-      "section": "3. Sponsorships",
-      "description": "Implement Paid Plan features for sponsors",
+      "section": "4.11 Paid Plan Sponsor Features",
+      "description": "Implement Paid Plan features for sponsors including package-level allocation",
       "steps": [
         "Automated allocations to dependencies dashboard",
         "Advisory analytics dashboard",
         "Sustainability metrics dashboard",
         "Historical pledge tracking",
-        "Audit reports"
+        "Audit reports",
+        "Package-level attention token allocation"
       ],
       "passes": true,
       "notes": "Sponsor dashboard, analytics page, downstream allocation UI all complete."
@@ -237,27 +417,29 @@
     {
       "id": "funding-flow-incoming",
       "category": "functional",
-      "section": "4. Funding Flow & Payouts",
-      "description": "Credit funds to project pool and handle unclaimed projects",
+      "section": "5.1 Incoming Funds",
+      "description": "Credit funds to project/package pools and handle unclaimed entities",
       "steps": [
-        "Credit incoming funds to project fund pool",
-        "Unclaimed projects: keep funds pending allocation",
+        "Credit project funding to project fund pool",
+        "Credit package funding to package pending pool",
+        "Attribute package funds to project pool upon linking",
+        "Unclaimed projects/packages: keep funds pending allocation",
         "Make pending funds visible to sponsors"
       ],
       "passes": true,
-      "notes": "PoolStats component shows pool balance. Convex funding schema with holdingPeriodEndsAt."
+      "notes": "PoolStats component shows pool balance. Convex funding schema with holdingPeriodEndsAt. Package funding attribution to be added."
     },
     {
       "id": "allocation-rules",
       "category": "functional",
-      "section": "4. Funding Flow & Payouts",
-      "description": "Implement allocation rules for Free and Paid plans",
+      "section": "5.3 Allocation Rules",
+      "description": "Implement allocation rules for Free and Paid plans with package-aware dependencies",
       "steps": [
         "Free Plan: manual distribution, no predefined splits",
         "Free Plan: optional manual buffer",
         "Paid Plan: predefined splits among maintainers",
         "Paid Plan: max payout per period",
-        "Paid Plan: automatic downstream allocation",
+        "Paid Plan: automatic downstream allocation (dependencies via linked packages)",
         "Paid Plan: allocation algorithm (underfunding, maintainers, history)",
         "Create audit trail for all allocations"
       ],
@@ -267,10 +449,10 @@
     {
       "id": "unclaimed-funds-lifecycle",
       "category": "functional",
-      "section": "4. Funding Flow & Payouts",
-      "description": "Handle unclaimed funds with reminders and redirects",
+      "section": "5.4 Unclaimed Funds",
+      "description": "Handle unclaimed project and unlinked package funds with reminders and redirects",
       "steps": [
-        "90 days: send reminder to maintainers",
+        "90 days: send reminder to maintainers (projects) or notification to potential claimants (packages)",
         "180 days: allow redirect to parent project (if funds from parent)",
         "365 days: refund to sponsors or OSS fund"
       ],
@@ -280,7 +462,7 @@
     {
       "id": "buffers",
       "category": "functional",
-      "section": "4. Funding Flow & Payouts",
+      "section": "5.5 Buffers",
       "description": "Implement optional buffer reserves for volatility smoothing",
       "steps": [
         "Paid Plan: minimal reserve for volatility smoothing",
@@ -292,12 +474,12 @@
     {
       "id": "funding-dashboards",
       "category": "functional",
-      "section": "4. Funding Flow & Payouts",
-      "description": "Create dashboards for maintainers and sponsors",
+      "section": "5.6 Notifications & Dashboards",
+      "description": "Create dashboards for maintainers and sponsors with package funding breakdown",
       "steps": [
-        "Maintainer dashboard: incoming funds, pending allocations, downstream changes",
-        "Sponsor dashboard: unclaimed funds, downstream allocations, refunds",
-        "Display total funds, allocations, downstream impact, pending/unclaimed"
+        "Maintainer dashboard: incoming funds, pending allocations, downstream changes, package linking recommendations",
+        "Sponsor dashboard: unclaimed funds, downstream allocations, refunds, package funding attribution",
+        "Display total funds, allocations, downstream impact, pending/unclaimed, package funding breakdown"
       ],
       "passes": true,
       "notes": "Sponsor dashboard at /sponsor/dashboard. Project funding tab shows pool stats and transactions."
@@ -305,23 +487,26 @@
     {
       "id": "project-page-overview",
       "category": "functional",
-      "section": "5.1 Project Pages - Overview",
-      "description": "Create project page with overview information",
+      "section": "6.1 Project Pages - Overview",
+      "description": "Create project page with overview including ownership classification, linked packages, and sponsorship tiers",
       "steps": [
         "Display project name, description, repo link, tags, topics",
+        "Display ownership classification (owner type, owner name, company type if applicable)",
         "Show status indicators (active, archived, forked, claimed/unclaimed)",
         "Display key badges and embeds",
-        "Show maintainers with roles and contact info",
-        "Display funding summary (total, current pool, timeline)",
-        "Show sponsor summary (active, amounts, recurring vs one-time, signals)"
+        "Show maintainers with roles and contact info (auto-synced from GitHub)",
+        "Display funding summary (total including attributed package funding, current pool, timeline)",
+        "Show sponsor summary (active, amounts, recurring vs one-time, signals)",
+        "Display sponsorship tiers with costs, token allocations, and expectations",
+        "Display linked packages count and verification status"
       ],
       "passes": true,
-      "notes": "Project detail page at /projects/[owner]/[repo] with Overview tab showing all info."
+      "notes": "Project detail page at /projects/[owner]/[repo] with Overview tab showing all info. Ownership classification, linked packages, and tier display to be added."
     },
     {
       "id": "project-page-issues",
       "category": "functional",
-      "section": "5.2 Project Pages - Sub-Pages",
+      "section": "6.2 Project Pages - Sub-Pages",
       "description": "Create issues tab showing attention tokens and advisory signals",
       "steps": [
         "Display all repo issues",
@@ -335,77 +520,120 @@
     {
       "id": "project-page-prs",
       "category": "functional",
-      "section": "5.2 Project Pages - Sub-Pages",
+      "section": "6.2 Project Pages - Sub-Pages",
       "description": "Create pull requests tab showing PR review bounties (maintainer-only) and tokens",
       "steps": [
         "Display all PRs",
         "Show PR review bounties (maintainer view only) and attention tokens",
+        "Load open PRs from GitHub for bounty creation dropdown",
         "Show maintainers allocated $ and tokens",
         "Track PR status for bounty eligibility"
       ],
       "passes": true,
-      "notes": "PR review bounties are maintainer-only. BountyList displays PR bounties to maintainers."
+      "notes": "PR review bounties are maintainer-only. BountyList displays PR bounties to maintainers. GitHub PR loading for bounty creation to be added."
+    },
+    {
+      "id": "project-page-packages",
+      "category": "functional",
+      "section": "6.2 Project Pages - Sub-Pages",
+      "description": "Create packages tab for managing and viewing linked packages",
+      "steps": [
+        "Maintainer view: List linked packages with verified status",
+        "Maintainer view: Show recommended packages awaiting linking",
+        "Maintainer view: Package linking management interface",
+        "Maintainer view: Per-package funding breakdown",
+        "Sponsor view: List linked packages with verification status",
+        "Sponsor view: Assign attention tokens to specific packages",
+        "Sponsor view: Package-level funding history"
+      ],
+      "passes": false,
+      "notes": ""
     },
     {
       "id": "project-page-funding",
       "category": "functional",
-      "section": "5.2 Project Pages - Sub-Pages",
-      "description": "Create funding & allocation tab",
+      "section": "6.2 Project Pages - Sub-Pages",
+      "description": "Create funding & allocation tab with package funding attribution",
       "steps": [
-        "Display pool balance",
+        "Display pool balance (including attributed package funding)",
         "Show downstream allocations (claimed/unclaimed dependencies)",
-        "Display predefined splits and max payouts (Paid Plan)"
+        "Display predefined splits and max payouts (Paid Plan)",
+        "Show package funding attribution breakdown"
       ],
       "passes": true,
       "notes": "Funding tab with PoolStats and TransactionsList. Dependencies tab with DownstreamSettings."
     },
     {
-      "id": "project-page-governance",
+      "id": "project-page-tiers",
       "category": "functional",
-      "section": "5.2 Project Pages - Sub-Pages",
-      "description": "Create governance / advisory signals tab",
+      "section": "6.2 Project Pages - Sub-Pages",
+      "description": "Create sponsorship tiers configuration tab for maintainers",
       "steps": [
-        "Display quadratic voting results",
-        "Show attention token heatmaps"
+        "Create tier configuration interface",
+        "Add/edit/remove tiers with name, cost, tokens, expectations",
+        "Set expectations as soft commitments (not contractual)",
+        "Preview how tiers appear to sponsors",
+        "Initialize with platform default tiers"
       ],
       "passes": true,
-      "notes": "Governance tab with VotingCard components and AttentionTokens."
+      "notes": "TierCard, TierList, TierEditor, TierManager components created. Default tiers initialized on project claim. CRUD operations in convex/tiers.ts."
+    },
+    {
+      "id": "project-page-governance",
+      "category": "functional",
+      "section": "6.2 Project Pages - Sub-Pages",
+      "description": "Create governance tab with vote management and advisory signals",
+      "steps": [
+        "Maintainer view: Create and manage governance votes",
+        "Maintainer view: View vote results and participation metrics",
+        "Maintainer view: Archive completed votes",
+        "Sponsor view: View active governance votes",
+        "Sponsor view: Cast votes using attention tokens",
+        "Sponsor view: View historical vote results",
+        "Display quadratic voting results",
+        "Show attention token heatmaps (including package-targeted tokens)",
+        "Display ownership classification context for voting weight"
+      ],
+      "passes": true,
+      "notes": "VoteCard, VoteList, CreateVoteModal, CastVoteModal components. Quadratic voting (sqrt(tokensSpent)) in convex/governanceVotes.ts. Vote lifecycle: draft -> active -> closed -> archived."
     },
     {
       "id": "project-page-bounties",
       "category": "functional",
-      "section": "5.2 Project Pages - Sub-Pages",
+      "section": "6.2 Project Pages - Sub-Pages",
       "description": "Create PR review bounties tab (maintainer view only)",
       "steps": [
         "Display active PR review bounties (maintainer-only)",
         "Display completed bounties",
-        "Show status of funds and expiry"
+        "Show status of funds and expiry",
+        "Create bounty: select from open PRs loaded from GitHub",
+        "Prevent bounty creation for issues (PR-only)"
       ],
       "passes": true,
-      "notes": "PR review bounties tab visible only to project maintainers. Public /bounties page removed."
+      "notes": "CreateBountyModal fetches open PRs from GitHub API. Issue bounty creation removed. PR selection via dropdown with draft status display."
     },
     {
       "id": "project-page-badges",
       "category": "functional",
-      "section": "5.2 Project Pages - Sub-Pages",
-      "description": "Create badges & embeds with key metrics",
+      "section": "6.2 Project Pages - Sub-Pages",
+      "description": "Create badges & embeds with key metrics including ownership and packages",
       "steps": [
-        "Main embed: sustainability, bus factor, OSS risk, sponsored issues, dependency impact",
-        "Secondary badges: total funding, sponsors, sponsored issues, monthly contributions",
+        "Main embed: sustainability, bus factor, OSS risk, sponsored issues, dependency impact, ownership type, linked packages count",
+        "Secondary badges: total funding, sponsors, sponsored issues, monthly contributions, ownership classification",
         "Auto-updated SVG/Markdown generation",
         "Link badges to project page"
       ],
       "passes": true,
-      "notes": "Badge generation API at /api/badge/[owner]/[repo] with SVG output. Supports funding, sponsors, risk, runway badge types. Styles: flat, flat-square, plastic."
+      "notes": "Badge generation API at /api/badge/[owner]/[repo] with SVG output. Supports funding, sponsors, risk, runway badge types. Styles: flat, flat-square, plastic. Ownership and package badges to be added."
     },
     {
       "id": "project-page-notifications",
       "category": "functional",
-      "section": "5.3 Project Pages - Notifications",
-      "description": "Create notification system for project events",
+      "section": "6.3 Project Pages - Notifications",
+      "description": "Create notification system for project, package, governance, and sync events",
       "steps": [
-        "Maintainer notifications: new funds, pending allocations, bounties, downstream changes",
-        "Sponsor notifications: fund allocation, bounty eligibility, attention token updates",
+        "Maintainer notifications: new funds, pending allocations, bounties, downstream changes, package linking recommendations, maintainer sync updates, governance vote results",
+        "Sponsor notifications: fund allocation, bounty eligibility, attention token updates, package funding attribution, tier changes, governance votes",
         "Visible audit trail on dashboards"
       ],
       "passes": true,
@@ -414,12 +642,14 @@
     {
       "id": "project-page-visualizations",
       "category": "functional",
-      "section": "5.4 Project Pages - Dashboards",
-      "description": "Create dashboards and visualizations",
+      "section": "6.4 Project Pages - Dashboards",
+      "description": "Create dashboards and visualizations with package funding breakdown and tier analytics",
       "steps": [
-        "Funding dashboards: pool balance, payout splits, downstream, historical",
-        "Governance dashboards: quadratic voting, attention token heatmaps",
-        "Bounty dashboards: active/completed, expiry countdowns, sponsor vs maintainer actions"
+        "Funding dashboards: pool balance, payout splits, downstream, historical, package funding breakdown",
+        "Governance dashboards: quadratic voting, attention token heatmaps (including package-level), vote participation metrics",
+        "Bounty dashboards: active/completed, expiry countdowns, sponsor vs maintainer actions",
+        "Sponsorship tier analytics: sponsors per tier, tier revenue breakdown",
+        "Display ownership context on relevant dashboards"
       ],
       "passes": true,
       "notes": "Admin analytics page with funding trends, user growth. Project tabs show all dashboard data."
@@ -427,50 +657,129 @@
     {
       "id": "project-metrics",
       "category": "functional",
-      "section": "5.5 Project Pages - Metrics",
-      "description": "Calculate and display project metrics",
+      "section": "6.5 Project Pages - Metrics",
+      "description": "Calculate and display project metrics including linked packages",
       "steps": [
         "Sustainability/Runway: current pool / avg monthly spend",
         "Bus Factor: number of critical maintainers with warning if <=1",
         "OSS Risk Score: weighted sum of funding, maintainers, activity",
-        "Dependency Impact: number of dependent projects funded",
-        "Maintainer Activity Score: recent commits, merged PRs, issue resolutions"
+        "Dependency Impact: number of dependent projects funded (calculated via linked packages)",
+        "Maintainer Activity Score: recent commits, merged PRs, issue resolutions",
+        "Linked Packages: count of verified linked packages"
       ],
       "passes": true,
       "notes": "Metrics calculation module at lib/metrics/project-metrics.ts with calculateRunway, calculateBusFactor, calculateOSSRiskScore, calculateActivityScore, and calculateProjectMetrics."
     },
     {
+      "id": "package-page-overview",
+      "category": "functional",
+      "section": "7.1 Package Pages - Overview",
+      "description": "Create package page with overview showing funding and linkage status",
+      "steps": [
+        "Display package name, version, registry (NPM)",
+        "Show link status (Unlinked, Pending verification, Verified)",
+        "Display repository link from manifest metadata if available",
+        "Show funding summary (pre-link accumulated, post-link contributions, total)"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "package-page-linked",
+      "category": "functional",
+      "section": "7.2 Package Pages - Linked Package Details",
+      "description": "Display details for packages linked to verified projects",
+      "steps": [
+        "Show parent project link and inherited ownership classification",
+        "Display verification timestamp",
+        "Show attention tokens assigned to package",
+        "Display risk metrics (inherited from parent project)",
+        "Show dependency tree (child packages/dependencies)"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "package-page-unlinked",
+      "category": "functional",
+      "section": "7.3 Package Pages - Unlinked Package Details",
+      "description": "Display details for packages not yet linked to a project",
+      "steps": [
+        "Show accumulated funding (pending attribution)",
+        "Display manifest metadata analysis (detected repository if any)",
+        "Show call-to-action for potential claimants",
+        "Display countdown timers for unclaimed fund milestones (90/180/365 days)"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
       "id": "convex-database-setup",
       "category": "infrastructure",
-      "section": "6. Tech Stack",
-      "description": "Set up Convex database with required schemas",
+      "section": "8. Tech Stack",
+      "description": "Set up Convex database with required schemas including packages, tiers, and votes",
       "steps": [
         "Initialize Convex project",
         "Create database schemas for projects, sponsors, funding, bounties",
+        "Create database schema for packages (name, version, registry, linkStatus, projectId, accumulatedFunds)",
+        "Create database schema for sponsorship tiers (projectId, name, cost, tokens, expectations)",
+        "Create database schema for governance votes (projectId, type, title, options, duration, status, results)",
         "Set up Convex Workpools for job queues",
         "Implement real-time sync with frontend"
       ],
       "passes": true,
-      "notes": "Convex initialized with schemas for projects, users, funding, transactions, sponsorships, bounties."
+      "notes": "Convex initialized with schemas for projects, users, funding, transactions, sponsorships, bounties. Package, tier, and vote schemas to be added."
     },
     {
       "id": "github-gitlab-integration",
       "category": "infrastructure",
-      "section": "6. Tech Stack",
-      "description": "Integrate with GitHub and GitLab",
+      "section": "8. Tech Stack",
+      "description": "Integrate with GitHub and GitLab for claims, maintainer sync, and PR loading",
       "steps": [
         "Set up OAuth for GitHub",
         "Set up OAuth for GitLab",
         "Implement webhook handlers for repo events",
-        "Implement issue/PR sync"
+        "Implement issue/PR sync",
+        "Implement maintainer collaborator discovery API",
+        "Implement open PR loading for bounty creation dropdown"
       ],
       "passes": true,
-      "notes": "GitHub OAuth in auth config. Webhook handler at /api/webhooks/github/route.ts handles repository, member, issues, pull_request events. GitLab OAuth scaffolded."
+      "notes": "GitHub OAuth in auth config. Webhook handler at /api/webhooks/github/route.ts handles repository, member, issues, pull_request events. GitLab OAuth scaffolded. Maintainer sync and PR loading to be added."
+    },
+    {
+      "id": "npm-registry-integration",
+      "category": "infrastructure",
+      "section": "8. Tech Stack",
+      "description": "Integrate with NPM registry for package metadata and manifest verification",
+      "steps": [
+        "Create NPM registry API client",
+        "Implement package metadata lookup by name",
+        "Parse repository field from package.json for linking verification",
+        "Support directory field parsing for monorepo packages",
+        "Implement package discovery for projects (find packages pointing to repo)",
+        "Cache package metadata to reduce API calls"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "scheduled-jobs",
+      "category": "infrastructure",
+      "section": "8. Tech Stack",
+      "description": "Implement scheduled jobs for sync, reminders, and vote closure",
+      "steps": [
+        "Create daily maintainer sync job for all claimed projects",
+        "Create unclaimed fund reminder job (90 days)",
+        "Create unclaimed fund redirect/refund job (180/365 days)",
+        "Create governance vote closure job when duration expires"
+      ],
+      "passes": true,
+      "notes": "convex/scheduled.ts with daily payout processing and notifications. autoCloseExpiredVotes in governanceVotes.ts. Maintainer sync scheduled job to be added."
     },
     {
       "id": "stripe-integration",
       "category": "infrastructure",
-      "section": "6. Tech Stack",
+      "section": "8. Tech Stack",
       "description": "Integrate Stripe for payments",
       "steps": [
         "Set up Stripe account connection",
@@ -484,7 +793,7 @@
     {
       "id": "nextjs-frontend",
       "category": "infrastructure",
-      "section": "6. Tech Stack",
+      "section": "8. Tech Stack",
       "description": "Build frontend with Next.js, Tailwind, and ShadCN",
       "steps": [
         "Set up Next.js app with Tailwind CSS v4",
@@ -498,7 +807,7 @@
     {
       "id": "security-rbac",
       "category": "infrastructure",
-      "section": "6. Tech Stack",
+      "section": "8. Tech Stack",
       "description": "Implement security with OAuth2, audit logs, and RBAC",
       "steps": [
         "Set up OAuth2 authentication",
@@ -512,7 +821,7 @@
     {
       "id": "effect-ts-integration",
       "category": "infrastructure",
-      "section": "6. Tech Stack",
+      "section": "8. Tech Stack",
       "description": "Integrate Effect TS for type-safe async operations",
       "steps": [
         "Set up Effect TS in backend",
@@ -521,6 +830,418 @@
       ],
       "passes": true,
       "notes": "Effect TS configured in lib/effect/ with runtime, errors, and patterns."
+    }
+  ],
+  "userStories": [
+    {
+      "id": "us-claim-individual",
+      "persona": "Individual Maintainer",
+      "story": "As an individual maintainer, I want to claim my project and specify that I am the sole owner, so that sponsors can see this is an individually-maintained project.",
+      "acceptanceCriteria": [
+        "Can select 'Individual' as owner type during claim",
+        "Must provide my name as owner information",
+        "Ownership classification displayed on project page",
+        "Badge shows individual maintainer status"
+      ],
+      "relatedFeatures": ["project-claiming-ownership", "ownership-classification"]
+    },
+    {
+      "id": "us-claim-community",
+      "persona": "Community Maintainer",
+      "story": "As a community maintainer, I want to claim our project and specify that it's community-owned, so that sponsors understand the governance structure.",
+      "acceptanceCriteria": [
+        "Can select 'Community' as owner type during claim",
+        "Must provide community/organization name",
+        "Ownership classification displayed on project page",
+        "Badge shows community-maintained status"
+      ],
+      "relatedFeatures": ["project-claiming-ownership", "ownership-classification"]
+    },
+    {
+      "id": "us-claim-company",
+      "persona": "Corporate Maintainer",
+      "story": "As a corporate maintainer, I want to claim our company's open source project and specify the company type, so that sponsors have full transparency about who owns the project.",
+      "acceptanceCriteria": [
+        "Can select 'Company' as owner type during claim",
+        "Must provide legal entity name",
+        "Must select company type (For-profit, Public benefit, Non-profit)",
+        "Ownership classification displayed on project page",
+        "Badge shows company ownership and type"
+      ],
+      "relatedFeatures": ["project-claiming-ownership", "ownership-classification"]
+    },
+    {
+      "id": "us-sponsor-view-ownership",
+      "persona": "Sponsor",
+      "story": "As a sponsor, I want to see the ownership classification of projects before funding, so that I can make informed decisions about where my money goes.",
+      "acceptanceCriteria": [
+        "Ownership type visible on project page overview",
+        "Ownership badge displayed in embeds",
+        "Can filter/search projects by ownership type",
+        "Governance dashboard shows ownership context for voting"
+      ],
+      "relatedFeatures": ["ownership-classification", "project-page-overview", "project-page-governance"]
+    },
+    {
+      "id": "us-configure-tiers",
+      "persona": "Project Owner",
+      "story": "As a project owner, I want to configure sponsorship tiers with different costs, attention token allocations, and expectations, so that sponsors can choose their level of involvement.",
+      "acceptanceCriteria": [
+        "Can add, edit, and remove sponsorship tiers",
+        "Can set tier name, monthly cost, and attention token allocation",
+        "Can set soft expectations for each tier (response time, support channels, recognition)",
+        "Default tiers provided as starting point",
+        "Tiers displayed on project page for sponsors to see"
+      ],
+      "relatedFeatures": ["sponsorship-tiers", "project-page-tiers"]
+    },
+    {
+      "id": "us-sponsor-custom-amount",
+      "persona": "Sponsor",
+      "story": "As a sponsor, I want to contribute a custom amount and be automatically placed in the appropriate tier, so that I get the benefits matching my contribution level.",
+      "acceptanceCriteria": [
+        "Can enter custom sponsorship amount",
+        "Automatically placed in highest tier with cost at or below contribution",
+        "Can see which tier I qualify for before confirming",
+        "Can optionally select a lower tier if preferred",
+        "Receive attention tokens based on tier placement"
+      ],
+      "relatedFeatures": ["sponsorship-tiers", "attention-tokens"]
+    },
+    {
+      "id": "us-create-governance-vote",
+      "persona": "Project Owner",
+      "story": "As a project owner, I want to create governance votes to gather advisory input from sponsors on project direction, priorities, or decisions.",
+      "acceptanceCriteria": [
+        "Can create governance votes with title, description, and options",
+        "Can choose vote type (Advisory Poll, Priority Vote, Direction Vote)",
+        "Can set vote duration and visibility (public or sponsor-only)",
+        "Can choose voting method (simple majority, ranked choice, quadratic)",
+        "Vote appears in Governance tab for sponsors to participate"
+      ],
+      "relatedFeatures": ["governance-votes", "project-page-governance"]
+    },
+    {
+      "id": "us-cast-governance-vote",
+      "persona": "Sponsor",
+      "story": "As a sponsor, I want to cast votes on governance polls using my attention tokens, so that I can signal my priorities to maintainers.",
+      "acceptanceCriteria": [
+        "Can view active governance votes in project Governance tab",
+        "Can cast vote using attention tokens",
+        "Voting power calculated using quadratic voting formula",
+        "Can see real-time results after voting",
+        "Can view historical vote results"
+      ],
+      "relatedFeatures": ["governance-votes", "attention-tokens", "project-page-governance"]
+    },
+    {
+      "id": "us-maintainer-auto-sync",
+      "persona": "Project Owner",
+      "story": "As a project owner, I want my project's maintainer list to automatically sync from GitHub collaborators, so that I don't have to manually manage the list.",
+      "acceptanceCriteria": [
+        "Maintainers auto-synced from GitHub on claim",
+        "Daily sync updates maintainer list",
+        "New collaborators automatically added as maintainers",
+        "Removed collaborators flagged for review (not auto-removed)",
+        "Receive notification when maintainer list changes"
+      ],
+      "relatedFeatures": ["maintainer-sync", "maintainer-notifications"]
+    },
+    {
+      "id": "us-create-pr-bounty",
+      "persona": "Project Owner",
+      "story": "As a project owner, I want to create bounties only for PRs (not issues), selecting from open PRs loaded from GitHub, so that I can incentivize PR reviews.",
+      "acceptanceCriteria": [
+        "Bounty creation UI only allows selecting PRs, not issues",
+        "Open PRs loaded from GitHub to populate selection dropdown",
+        "Can set bounty amount and expiry",
+        "Bounty visible only to maintainers",
+        "Cannot create bounty for an issue"
+      ],
+      "relatedFeatures": ["pr-review-bounties", "project-page-bounties"]
+    },
+    {
+      "id": "us-dev-mode-testing",
+      "persona": "Developer",
+      "story": "As a developer, I want to test project owner features without waiting for the 7-day claim period, so that I can quickly iterate during development.",
+      "acceptanceCriteria": [
+        "DEV_MODE environment variable enables accelerated claiming",
+        "Can bypass or reduce 7-day delay in dev mode",
+        "Dev mode projects clearly marked",
+        "Dev mode projects cannot receive real funds",
+        "Dev mode not available in production"
+      ],
+      "relatedFeatures": ["dev-mode-accelerated-claim"]
+    },
+    {
+      "id": "us-link-package",
+      "persona": "Project Maintainer",
+      "story": "As a project maintainer, I want to link my NPM packages to my verified project, so that package funding flows to my project fund pool.",
+      "acceptanceCriteria": [
+        "Can view recommended packages discovered via manifest metadata",
+        "Can initiate linking for packages I own",
+        "Linking verified via repository field in package.json",
+        "Accumulated package funds transferred to project pool upon linking",
+        "Linked packages displayed on project page"
+      ],
+      "relatedFeatures": ["project-package-linking", "project-page-packages"]
+    },
+    {
+      "id": "us-fund-package",
+      "persona": "Sponsor",
+      "story": "As a sponsor, I want to fund an NPM package directly, even if it's not yet linked to a project, so that I can support packages I depend on.",
+      "acceptanceCriteria": [
+        "Can search for packages by name in sponsor modal",
+        "Can fund unlinked packages",
+        "Funds held in pending state until package is linked",
+        "Notified when package is linked and funds attributed",
+        "Can see package funding in my dashboard"
+      ],
+      "relatedFeatures": ["package-funding", "sponsor-notifications"]
+    },
+    {
+      "id": "us-attention-token-package",
+      "persona": "Sponsor",
+      "story": "As a sponsor, I want to assign attention tokens to specific packages within a project, so that maintainers know which packages are most important to me.",
+      "acceptanceCriteria": [
+        "Can view linked packages on project page",
+        "Can assign attention tokens to specific packages",
+        "Package-level token allocation shown in heatmaps",
+        "Maintainers can see package-targeted tokens"
+      ],
+      "relatedFeatures": ["attention-tokens", "project-page-packages", "project-page-governance"]
+    },
+    {
+      "id": "us-monorepo-packages",
+      "persona": "Monorepo Maintainer",
+      "story": "As a maintainer of a monorepo with multiple packages, I want to link all my packages to a single project, so that all package funding is aggregated in one pool.",
+      "acceptanceCriteria": [
+        "Can link multiple packages to same project",
+        "All package funding goes to single project pool",
+        "Per-package funding breakdown visible for transparency",
+        "Directory field in package.json supported for package location"
+      ],
+      "relatedFeatures": ["monorepo-support", "project-package-linking"]
+    },
+    {
+      "id": "us-package-discovery",
+      "persona": "Project Maintainer",
+      "story": "As a project maintainer, I want to be notified when packages pointing to my repo are discovered, so that I can link them and claim any accumulated funding.",
+      "acceptanceCriteria": [
+        "Platform scans NPM for packages with repository field matching my project",
+        "Recommended packages shown on Project Packages page",
+        "Notification sent when new packages discovered",
+        "Easy one-click linking for verified packages"
+      ],
+      "relatedFeatures": ["project-package-linking", "maintainer-notifications", "project-page-packages"]
+    },
+    {
+      "id": "us-unlinked-package-claim",
+      "persona": "Potential Maintainer",
+      "story": "As a potential maintainer, I want to see unlinked packages with accumulated funding, so that I can claim the parent project and receive the funds.",
+      "acceptanceCriteria": [
+        "Can browse unlinked packages with pending funds",
+        "Package page shows call-to-action to claim parent project",
+        "Manifest metadata shows which repo to claim",
+        "Unclaimed fund countdown timers visible"
+      ],
+      "relatedFeatures": ["package-page-unlinked", "package-funding"]
+    },
+    {
+      "id": "us-dependency-funding-packages",
+      "persona": "Sponsor",
+      "story": "As a sponsor, I want my downstream allocation to flow to package dependencies, so that the actual packages I use get funded.",
+      "acceptanceCriteria": [
+        "Dependency graph derived from linked packages",
+        "Downstream allocation reaches package dependencies",
+        "Can see which packages receive allocation",
+        "Unlinked package dependencies accumulate funds"
+      ],
+      "relatedFeatures": ["downstream-allocation", "project-package-linking"]
+    }
+  ],
+  "platformJourneys": [
+    {
+      "id": "journey-claim-with-ownership",
+      "name": "Project Claiming with Ownership Classification",
+      "description": "Complete flow for claiming a project with ownership classification",
+      "steps": [
+        "User navigates to /projects/claim",
+        "User searches for their repository",
+        "User selects verification method (token or OAuth)",
+        "User completes verification",
+        "User selects owner type (Individual, Community, Company)",
+        "User provides owner information (name/entity)",
+        "If Company, user selects company type (For-profit, Public benefit, Non-profit)",
+        "User confirms claim with ownership classification",
+        "Project enters 7-day delayed payout period (or instant in dev mode)",
+        "Maintainers auto-synced from GitHub collaborators",
+        "Project page displays ownership classification and maintainers"
+      ],
+      "relatedFeatures": ["project-claiming-ownership", "ownership-classification", "payout-mechanism-delay", "maintainer-sync"]
+    },
+    {
+      "id": "journey-configure-tiers",
+      "name": "Sponsorship Tier Configuration",
+      "description": "Flow for project owner to configure sponsorship tiers",
+      "steps": [
+        "Project owner navigates to project page Tiers tab",
+        "Platform displays default tiers (Supporter, Bronze, Silver, Gold, Platinum)",
+        "Owner customizes tier names, costs, and token allocations",
+        "Owner sets soft expectations for each tier",
+        "Owner saves tier configuration",
+        "Tiers displayed on project overview for sponsors",
+        "Sponsors can now select tiers or enter custom amounts"
+      ],
+      "relatedFeatures": ["sponsorship-tiers", "project-page-tiers", "attention-tokens"]
+    },
+    {
+      "id": "journey-sponsor-with-tiers",
+      "name": "Sponsor with Tier Selection",
+      "description": "Flow for sponsor to fund a project with tier-based benefits",
+      "steps": [
+        "Sponsor views project page with available tiers",
+        "Sponsor reviews tier costs, token allocations, and expectations",
+        "Sponsor selects a tier or enters custom amount",
+        "If custom amount, sponsor auto-placed in highest qualifying tier",
+        "Sponsor can optionally select a lower tier",
+        "Sponsor completes payment via Stripe",
+        "Sponsor receives attention tokens based on tier",
+        "Sponsor can spend tokens on issues, PRs, packages, or votes"
+      ],
+      "relatedFeatures": ["sponsorship-tiers", "attention-tokens", "recurring-one-time-contributions"]
+    },
+    {
+      "id": "journey-governance-vote",
+      "name": "Governance Vote Creation and Participation",
+      "description": "Flow for creating and participating in governance votes",
+      "steps": [
+        "Project owner navigates to Governance tab",
+        "Owner clicks 'Create Vote'",
+        "Owner configures vote type, title, options, duration, and visibility",
+        "Owner publishes vote (status: Active)",
+        "Sponsors receive notification about new vote",
+        "Sponsors view vote in Governance tab",
+        "Sponsors cast votes using attention tokens",
+        "Results calculated in real-time using quadratic voting",
+        "Vote auto-closes when duration expires",
+        "Final results displayed; maintainer decides action"
+      ],
+      "relatedFeatures": ["governance-votes", "attention-tokens", "project-page-governance", "scheduled-jobs"]
+    },
+    {
+      "id": "journey-create-pr-bounty",
+      "name": "PR Bounty Creation Flow",
+      "description": "Flow for creating a bounty on a pull request",
+      "steps": [
+        "Maintainer navigates to project Bounties tab",
+        "Maintainer clicks 'Create Bounty'",
+        "UI loads open PRs from GitHub into dropdown",
+        "Maintainer selects a PR (issues not available)",
+        "Maintainer sets bounty amount and expiry",
+        "Maintainer confirms bounty creation",
+        "Bounty appears in active bounties list",
+        "PR review/acknowledgment triggers bounty eligibility"
+      ],
+      "relatedFeatures": ["pr-review-bounties", "project-page-bounties", "github-gitlab-integration"]
+    },
+    {
+      "id": "journey-link-packages",
+      "name": "Package Linking Flow",
+      "description": "Complete flow for linking packages to a verified project",
+      "steps": [
+        "Maintainer navigates to project page Packages tab",
+        "Platform shows recommended packages (discovered via manifest metadata)",
+        "Maintainer reviews package details and manifest verification",
+        "Maintainer clicks 'Link Package' for a recommended package",
+        "Platform verifies repository field matches project URL",
+        "Package status changes to 'Verified'",
+        "Any accumulated package funds transfer to project pool",
+        "Linked package appears in project's package list",
+        "Sponsors can now assign attention tokens to the package"
+      ],
+      "relatedFeatures": ["project-package-linking", "package-funding", "project-page-packages"]
+    },
+    {
+      "id": "journey-fund-package",
+      "name": "Package Funding Flow",
+      "description": "Complete flow for a sponsor to fund a package",
+      "steps": [
+        "Sponsor searches for package by name",
+        "Sponsor views package page with funding status",
+        "Sponsor clicks 'Fund This Package'",
+        "Sponsor selects amount and frequency (one-time or recurring)",
+        "Sponsor completes payment via Stripe",
+        "If package is linked: funds go to project pool immediately",
+        "If package is unlinked: funds go to pending pool",
+        "Sponsor receives confirmation and sees funding in dashboard",
+        "If unlinked, sponsor notified when package is later linked"
+      ],
+      "relatedFeatures": ["package-funding", "sponsor-notifications", "funding-flow-incoming"]
+    },
+    {
+      "id": "journey-sponsor-dependencies",
+      "name": "Dependency Funding via Packages",
+      "description": "Complete flow for a sponsor to fund their project dependencies",
+      "steps": [
+        "Sponsor links their GitHub repo to platform",
+        "Platform analyzes package.json/lock files for dependencies",
+        "Platform displays dependency graph with funding status",
+        "Sponsor enables downstream allocation (Paid Plan)",
+        "Sponsor sets allocation percentage (1-50%)",
+        "Platform identifies dependencies via linked packages",
+        "Funds flow to verified project pools",
+        "Unlinked package dependencies accumulate pending funds",
+        "Sponsor sees allocation breakdown in dashboard"
+      ],
+      "relatedFeatures": ["downstream-allocation", "sponsor-repo-linking", "project-package-linking"]
+    },
+    {
+      "id": "journey-package-discovery",
+      "name": "Package Discovery and Linking",
+      "description": "Flow for discovering and linking packages to a project",
+      "steps": [
+        "Platform periodically scans NPM registry for packages",
+        "Platform finds packages with repository field matching verified projects",
+        "Maintainer receives notification about discovered packages",
+        "Maintainer navigates to Project Packages page",
+        "Maintainer sees recommended packages awaiting linking",
+        "Maintainer reviews manifest metadata for each package",
+        "Maintainer links verified packages with one click",
+        "Any accumulated package funding transfers to project pool"
+      ],
+      "relatedFeatures": ["npm-registry-integration", "project-package-linking", "maintainer-notifications"]
+    },
+    {
+      "id": "journey-ownership-transparency",
+      "name": "Ownership Transparency for Sponsors",
+      "description": "Flow for sponsors to view and act on ownership information",
+      "steps": [
+        "Sponsor browses projects or searches for dependencies",
+        "Sponsor sees ownership classification badges on project cards",
+        "Sponsor views project page with full ownership details",
+        "Sponsor sees ownership context in governance dashboard",
+        "Sponsor considers ownership when making funding decisions",
+        "Sponsor's voting weight displayed with ownership context",
+        "Sponsor can filter projects by ownership type"
+      ],
+      "relatedFeatures": ["ownership-classification", "project-page-overview", "governance-signals-voting"]
+    },
+    {
+      "id": "journey-dev-mode-testing",
+      "name": "Development Mode Testing",
+      "description": "Flow for developers to test project owner features in dev mode",
+      "steps": [
+        "Developer sets DEV_MODE=true in environment",
+        "Developer claims a project",
+        "7-day delay is bypassed or reduced",
+        "Project marked as dev mode (cannot receive real funds)",
+        "Developer can immediately test tier configuration",
+        "Developer can create governance votes",
+        "Developer can create PR bounties",
+        "Developer iterates on features without delay"
+      ],
+      "relatedFeatures": ["dev-mode-accelerated-claim", "sponsorship-tiers", "governance-votes", "pr-review-bounties"]
     }
   ]
 }

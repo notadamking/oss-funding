@@ -1,21 +1,18 @@
 import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
+import { getAuthUserId } from "@convex-dev/auth/server";
 
 /**
- * Get current user by external ID (from OAuth)
+ * Get the currently authenticated user
  */
-export const getByExternalId = query({
-  args: {
-    provider: v.string(),
-    externalId: v.string(),
-  },
-  handler: async (ctx, args) => {
-    return await ctx.db
-      .query("users")
-      .withIndex("by_external_id", (q) =>
-        q.eq("provider", args.provider).eq("externalId", args.externalId)
-      )
-      .unique();
+export const currentUser = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return null;
+    }
+    return await ctx.db.get(userId);
   },
 });
 
@@ -28,114 +25,6 @@ export const getById = query({
   },
   handler: async (ctx, args) => {
     return await ctx.db.get(args.userId);
-  },
-});
-
-/**
- * Create or update user from OAuth
- */
-export const upsertFromOAuth = mutation({
-  args: {
-    provider: v.string(),
-    externalId: v.string(),
-    email: v.string(),
-    name: v.string(),
-    username: v.string(),
-    avatarUrl: v.optional(v.string()),
-  },
-  handler: async (ctx, args) => {
-    const now = Date.now();
-
-    const existing = await ctx.db
-      .query("users")
-      .withIndex("by_external_id", (q) =>
-        q.eq("provider", args.provider).eq("externalId", args.externalId)
-      )
-      .unique();
-
-    if (existing) {
-      // Update existing user
-      await ctx.db.patch(existing._id, {
-        email: args.email,
-        name: args.name,
-        username: args.username,
-        avatarUrl: args.avatarUrl,
-        updatedAt: now,
-      });
-      return existing._id;
-    }
-
-    // Create new user
-    return await ctx.db.insert("users", {
-      provider: args.provider,
-      externalId: args.externalId,
-      email: args.email,
-      name: args.name,
-      username: args.username,
-      avatarUrl: args.avatarUrl,
-      roles: [], // No roles by default
-      createdAt: now,
-      updatedAt: now,
-    });
-  },
-});
-
-/**
- * Add a role to a user
- */
-export const addRole = mutation({
-  args: {
-    userId: v.id("users"),
-    role: v.union(
-      v.literal("maintainer"),
-      v.literal("sponsor"),
-      v.literal("admin")
-    ),
-  },
-  handler: async (ctx, args) => {
-    const user = await ctx.db.get(args.userId);
-    if (!user) {
-      throw new Error("User not found");
-    }
-
-    if (user.roles.includes(args.role)) {
-      return; // Role already exists
-    }
-
-    await ctx.db.patch(args.userId, {
-      roles: [...user.roles, args.role],
-      updatedAt: Date.now(),
-    });
-  },
-});
-
-/**
- * Update sponsor tier
- */
-export const updateSponsorTier = mutation({
-  args: {
-    userId: v.id("users"),
-    tier: v.union(v.literal("free"), v.literal("paid")),
-  },
-  handler: async (ctx, args) => {
-    const user = await ctx.db.get(args.userId);
-    if (!user) {
-      throw new Error("User not found");
-    }
-
-    // Ensure user has sponsor role
-    if (!user.roles.includes("sponsor")) {
-      await ctx.db.patch(args.userId, {
-        roles: [...user.roles, "sponsor"],
-        sponsorTier: args.tier,
-        updatedAt: Date.now(),
-      });
-    } else {
-      await ctx.db.patch(args.userId, {
-        sponsorTier: args.tier,
-        updatedAt: Date.now(),
-      });
-    }
   },
 });
 
@@ -178,6 +67,57 @@ export const markNotificationRead = mutation({
     await ctx.db.patch(args.notificationId, {
       read: true,
       readAt: Date.now(),
+    });
+  },
+});
+
+/**
+ * List all users with pagination (admin only)
+ */
+export const listAll = query({
+  args: {
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const limit = args.limit ?? 50;
+    const users = await ctx.db.query("users").take(limit);
+    return users;
+  },
+});
+
+/**
+ * Create a notification for a user
+ */
+export const createNotification = mutation({
+  args: {
+    userId: v.id("users"),
+    type: v.union(
+      v.literal("funds_received"),
+      v.literal("project_claimed"),
+      v.literal("payout_available"),
+      v.literal("bounty_created"),
+      v.literal("bounty_claimed"),
+      v.literal("governance_signal"),
+      v.literal("ownership_change"),
+      v.literal("downstream_allocation")
+    ),
+    title: v.string(),
+    message: v.string(),
+    projectId: v.optional(v.id("projects")),
+    bountyId: v.optional(v.id("bounties")),
+    transactionId: v.optional(v.id("transactions")),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db.insert("notifications", {
+      userId: args.userId,
+      type: args.type,
+      title: args.title,
+      message: args.message,
+      projectId: args.projectId,
+      bountyId: args.bountyId,
+      transactionId: args.transactionId,
+      read: false,
+      createdAt: Date.now(),
     });
   },
 });

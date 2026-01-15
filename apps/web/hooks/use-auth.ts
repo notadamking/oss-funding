@@ -1,36 +1,37 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useAuthActions } from "@convex-dev/auth/react";
+import { useConvexAuth, useQuery } from "convex/react";
+import { useCallback } from "react";
+import { api } from "@/convex/_generated/api";
 
 /**
- * Authentication hook - stub implementation
+ * Authentication hook using Convex Auth with GitHub OAuth
  *
- * This will be connected to Convex Auth once environment variables are configured:
- * - AUTH_SECRET: Generate with `openssl rand -base64 32`
+ * Required environment variables:
  * - AUTH_GITHUB_ID: From GitHub OAuth App
  * - AUTH_GITHUB_SECRET: From GitHub OAuth App
  *
  * See: https://labs.convex.dev/auth/setup
  */
 export function useAuth() {
-  const [isLoading] = useState(false);
-  const [isAuthenticated] = useState(false);
+  const { isLoading, isAuthenticated } = useConvexAuth();
+  const { signIn, signOut } = useAuthActions();
+  const user = useQuery(api.users.currentUser);
 
   const signInWithGitHub = useCallback(() => {
-    // TODO: Implement with Convex Auth
-    // void signIn("github");
-    console.log("GitHub sign-in not yet configured");
-  }, []);
+    void signIn("github");
+  }, [signIn]);
 
-  const signOut = useCallback(async () => {
-    // TODO: Implement with Convex Auth
-    console.log("Sign-out not yet configured");
-  }, []);
+  const handleSignOut = useCallback(async () => {
+    await signOut();
+  }, [signOut]);
 
   return {
     isLoading,
     isAuthenticated,
+    user,
     signInWithGitHub,
-    signOut,
+    signOut: handleSignOut,
   };
 }

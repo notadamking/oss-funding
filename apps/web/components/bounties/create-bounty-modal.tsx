@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +15,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { GitPullRequest, AlertCircle, ExternalLink } from "lucide-react";
 
 interface CreateBountyModalProps {
   projectId: string;
@@ -22,7 +31,17 @@ interface CreateBountyModalProps {
   trigger?: React.ReactNode;
 }
 
-type TargetType = "issue" | "pull_request";
+interface PullRequest {
+  number: number;
+  title: string;
+  html_url: string;
+  user: {
+    login: string;
+    avatar_url: string;
+  };
+  created_at: string;
+  draft: boolean;
+}
 
 const PRESET_AMOUNTS = [25, 50, 100, 250, 500];
 
@@ -32,20 +51,58 @@ export function CreateBountyModal({
   trigger,
 }: CreateBountyModalProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [targetType, setTargetType] = useState<TargetType>("issue");
-  const [targetNumber, setTargetNumber] = useState("");
-  const [targetTitle, setTargetTitle] = useState("");
-  const [targetUrl, setTargetUrl] = useState("");
+  const [openPRs, setOpenPRs] = useState<PullRequest[]>([]);
+  const [selectedPR, setSelectedPR] = useState<PullRequest | null>(null);
   const [selectedAmount, setSelectedAmount] = useState<number | null>(100);
   const [customAmount, setCustomAmount] = useState("");
   const [description, setDescription] = useState("");
   const [expiryDays, setExpiryDays] = useState("30");
   const [isLoading, setIsLoading] = useState(false);
-  const [isFetchingTarget, setIsFetchingTarget] = useState(false);
+  const [isFetchingPRs, setIsFetchingPRs] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const finalAmount = customAmount ? parseFloat(customAmount) : selectedAmount;
   const isValidAmount = finalAmount && finalAmount >= 10;
+
+  // Fetch open PRs when modal opens
+  useEffect(() => {
+    if (isOpen && openPRs.length === 0) {
+      fetchOpenPRs();
+    }
+  }, [isOpen]);
+
+  const fetchOpenPRs = async () => {
+    setIsFetchingPRs(true);
+    setError(null);
+
+    try {
+      const [owner, repo] = projectName.split("/");
+      const url = `https://api.github.com/repos/${owner}/${repo}/pulls?state=open&per_page=50`;
+
+      const response = await fetch(url, {
+        headers: {
+          Accept: "application/vnd.github.v3+json",
+          "User-Agent": "oss-funding-platform",
+        },
+      });
+
+      if (!response.ok) {
+        if (response.status === 404) {
+          setError("Repository not found");
+          return;
+        }
+        setError("Failed to fetch pull requests from GitHub");
+        return;
+      }
+
+      const data: PullRequest[] = await response.json();
+      setOpenPRs(data);
+    } catch (err) {
+      setError("Failed to load pull requests. Please try again.");
+    } finally {
+      setIsFetchingPRs(false);
+    }
+  };
 
   const handleAmountSelect = (amount: number) => {
     setSelectedAmount(amount);
@@ -57,49 +114,14 @@ export function CreateBountyModal({
     setSelectedAmount(null);
   };
 
-  const handleFetchTarget = async () => {
-    if (!targetNumber) return;
-
-    setIsFetchingTarget(true);
-    setError(null);
-
-    try {
-      // Parse project name to get owner/repo
-      const [owner, repo] = projectName.split("/");
-      const endpoint = targetType === "issue" ? "issues" : "pulls";
-      const url = `https://api.github.com/repos/${owner}/${repo}/${endpoint}/${targetNumber}`;
-
-      const response = await fetch(url, {
-        headers: {
-          Accept: "application/vnd.github.v3+json",
-          "User-Agent": "oss-funding-platform",
-        },
-      });
-
-      if (!response.ok) {
-        if (response.status === 404) {
-          setError(
-            `${targetType === "issue" ? "Issue" : "Pull request"} #${targetNumber} not found`
-          );
-          return;
-        }
-        setError("Failed to fetch from GitHub");
-        return;
-      }
-
-      const data = await response.json();
-      setTargetTitle(data.title);
-      setTargetUrl(data.html_url);
-    } catch (err) {
-      setError("Failed to fetch target. Please check the number and try again.");
-    } finally {
-      setIsFetchingTarget(false);
-    }
+  const handlePRSelect = (prNumber: string) => {
+    const pr = openPRs.find((p) => p.number.toString() === prNumber);
+    setSelectedPR(pr || null);
   };
 
   const handleSubmit = async () => {
-    if (!isValidAmount || !targetNumber || !targetTitle) {
-      setError("Please fill in all required fields");
+    if (!isValidAmount || !selectedPR) {
+      setError("Please select a PR and enter a valid amount");
       return;
     }
 
@@ -114,9 +136,8 @@ export function CreateBountyModal({
       alert(
         `Bounty creation coming soon!\n\n` +
           `Project: ${projectName}\n` +
-          `Target: ${targetType} #${targetNumber}\n` +
-          `Amount: $${finalAmount?.toFixed(2)}\n` +
-          `Title: ${targetTitle}`
+          `PR: #${selectedPR.number} - ${selectedPR.title}\n` +
+          `Amount: $${finalAmount?.toFixed(2)}\n`
       );
 
       setIsOpen(false);
@@ -129,10 +150,7 @@ export function CreateBountyModal({
   };
 
   const resetForm = () => {
-    setTargetType("issue");
-    setTargetNumber("");
-    setTargetTitle("");
-    setTargetUrl("");
+    setSelectedPR(null);
     setSelectedAmount(100);
     setCustomAmount("");
     setDescription("");
@@ -147,101 +165,110 @@ export function CreateBountyModal({
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        {trigger ?? <Button>Create Bounty</Button>}
+        {trigger ?? <Button>Create PR Bounty</Button>}
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Create Bounty</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            <GitPullRequest className="h-5 w-5" />
+            Create PR Review Bounty
+          </DialogTitle>
           <DialogDescription>
-            Incentivize contributions to {projectName}
+            Incentivize PR reviews for {projectName}. Bounties are paid when the
+            PR is reviewed and acknowledged.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6 py-4">
-          <div className="space-y-3">
-            <Label>Target Type</Label>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant={targetType === "issue" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setTargetType("issue")}
+          {/* PR Selection */}
+          <div className="space-y-2">
+            <Label>Select Pull Request</Label>
+            {isFetchingPRs ? (
+              <div className="space-y-2">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+            ) : openPRs.length === 0 ? (
+              <div className="flex items-center gap-2 p-3 rounded-lg border bg-muted/50 text-muted-foreground">
+                <AlertCircle className="h-4 w-4" />
+                <span className="text-sm">
+                  No open pull requests found.{" "}
+                  <button
+                    className="underline hover:text-foreground"
+                    onClick={fetchOpenPRs}
+                  >
+                    Refresh
+                  </button>
+                </span>
+              </div>
+            ) : (
+              <Select
+                value={selectedPR?.number.toString() || ""}
+                onValueChange={handlePRSelect}
               >
-                Issue
-              </Button>
-              <Button
-                type="button"
-                variant={targetType === "pull_request" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setTargetType("pull_request")}
-              >
-                Pull Request
-              </Button>
-            </div>
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose an open PR..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {openPRs.map((pr) => (
+                    <SelectItem key={pr.number} value={pr.number.toString()}>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-muted-foreground">
+                          #{pr.number}
+                        </span>
+                        <span className="truncate max-w-[300px]">{pr.title}</span>
+                        {pr.draft && (
+                          <Badge variant="outline" className="text-xs">
+                            Draft
+                          </Badge>
+                        )}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <p className="text-xs text-muted-foreground">
-              {targetType === "issue"
-                ? "Bounty is paid when the issue is closed by a merged PR"
-                : "Bounty is paid when the PR is merged"}
+              Only open pull requests can have bounties created.
             </p>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="target-number">
-              {targetType === "issue" ? "Issue" : "PR"} Number
-            </Label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                  #
-                </span>
-                <Input
-                  id="target-number"
-                  type="number"
-                  min="1"
-                  placeholder="123"
-                  className="pl-7"
-                  value={targetNumber}
-                  onChange={(e) => {
-                    setTargetNumber(e.target.value);
-                    setTargetTitle("");
-                    setTargetUrl("");
-                  }}
-                />
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleFetchTarget}
-                disabled={!targetNumber || isFetchingTarget}
-              >
-                {isFetchingTarget ? "Loading..." : "Fetch"}
-              </Button>
-            </div>
-          </div>
-
-          {targetTitle && (
+          {/* Selected PR Details */}
+          {selectedPR && (
             <div className="p-3 rounded-lg border bg-muted/50">
-              <div className="flex items-start gap-2">
-                <Badge variant="outline">
-                  {targetType === "issue" ? "Issue" : "PR"} #{targetNumber}
-                </Badge>
-                <div className="flex-1">
-                  <p className="font-medium text-sm">{targetTitle}</p>
-                  {targetUrl && (
+              <div className="flex items-start gap-3">
+                <GitPullRequest className="h-5 w-5 text-green-600 mt-0.5" />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">PR #{selectedPR.number}</Badge>
+                    {selectedPR.draft && (
+                      <Badge variant="secondary" className="text-xs">
+                        Draft
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="font-medium text-sm mt-1 truncate">
+                    {selectedPR.title}
+                  </p>
+                  <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                    <span>by {selectedPR.user.login}</span>
+                    <span>•</span>
                     <a
-                      href={targetUrl}
+                      href={selectedPR.html_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs text-muted-foreground hover:underline"
+                      className="hover:underline inline-flex items-center gap-1"
                     >
                       View on GitHub
+                      <ExternalLink className="h-3 w-3" />
                     </a>
-                  )}
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
+          {/* Bounty Amount */}
           <div className="space-y-3">
             <Label>Bounty Amount</Label>
             <div className="grid grid-cols-5 gap-2">
@@ -273,6 +300,7 @@ export function CreateBountyModal({
             </div>
           </div>
 
+          {/* Expiry */}
           <div className="space-y-2">
             <Label htmlFor="expiry">Expiry (days)</Label>
             <Input
@@ -291,6 +319,7 @@ export function CreateBountyModal({
             )}
           </div>
 
+          {/* Description */}
           <div className="space-y-2">
             <Label htmlFor="description">Description (optional)</Label>
             <Input
@@ -309,8 +338,9 @@ export function CreateBountyModal({
 
           <Alert>
             <AlertDescription>
-              Bounty funds are held in escrow until the target is completed and
-              claimed by a contributor.
+              <strong>PR Review Bounties:</strong> Funds are held in escrow and
+              paid when the PR is reviewed/acknowledged by maintainers. This
+              bounty is only visible to project maintainers.
             </AlertDescription>
           </Alert>
         </div>
@@ -327,7 +357,7 @@ export function CreateBountyModal({
           </Button>
           <Button
             onClick={handleSubmit}
-            disabled={!isValidAmount || !targetTitle || isLoading}
+            disabled={!isValidAmount || !selectedPR || isLoading}
           >
             {isLoading
               ? "Creating..."

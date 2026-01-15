@@ -140,3 +140,47 @@ Use separate tables for each entity with explicit relationships:
 **Implications:**
 - Need to maintain referential integrity in application logic
 - Transaction log will grow large over time; may need archiving strategy
+
+---
+
+## Decision 005: Remove Issue Bounties to Preserve Maintainer Incentives
+
+**Date:** 2026-01-13
+**Status:** Accepted
+
+**Context:**
+The original design included bounties for both issues and pull requests. Issue bounties allowed sponsors to offer monetary rewards for closing specific issues.
+
+**Decision:**
+Remove issue bounties entirely. Only PR review bounties remain, and those are:
+- Only manageable at the project level
+- Only visible/actionable by project maintainers
+- Not publicly listable or claimable by external contributors
+
+**Rationale:**
+Issue bounties warp maintainer incentives in harmful ways:
+1. **Prioritization distortion:** Maintainers may prioritize bounty-backed issues over more important work
+2. **Gaming potential:** Easy to game by creating issues then closing them
+3. **Community friction:** Creates tension between paid and unpaid contributors
+4. **Quality degradation:** Incentivizes quick fixes over thoughtful solutions
+
+PR review bounties remain because:
+- They incentivize code review quality, not shipping
+- Maintainers control when/how to apply them
+- No external visibility means no gaming by outsiders
+
+**What Changes:**
+- `/bounties` page removed (no public bounty listing)
+- Issue detail pages no longer show bounty creation for issues
+- Sponsors can still vote with attention tokens on issues (signals remain advisory)
+- PR review bounties remain as a maintainer-only tool at project level
+
+**Alternatives Considered:**
+- Capping issue bounty amounts: Still distorts priorities
+- Time delays on bounties: Adds complexity without solving core problem
+- Maintainer-only issue bounties: Still creates internal prioritization issues
+
+**Implications:**
+- Simpler platform with clearer value proposition
+- Sponsors influence via attention tokens (advisory) not money (directive)
+- Maintainers retain full authority over prioritization

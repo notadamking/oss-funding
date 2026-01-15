@@ -8,9 +8,15 @@
  * @module
  */
 
+import type * as auth from "../auth.js";
 import type * as bounties from "../bounties.js";
 import type * as funding from "../funding.js";
+import type * as github from "../github.js";
+import type * as governanceVotes from "../governanceVotes.js";
+import type * as http from "../http.js";
 import type * as projects from "../projects.js";
+import type * as scheduled from "../scheduled.js";
+import type * as tiers from "../tiers.js";
 import type * as users from "../users.js";
 
 import type {
@@ -20,9 +26,15 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  auth: typeof auth;
   bounties: typeof bounties;
   funding: typeof funding;
+  github: typeof github;
+  governanceVotes: typeof governanceVotes;
+  http: typeof http;
   projects: typeof projects;
+  scheduled: typeof scheduled;
+  tiers: typeof tiers;
   users: typeof users;
 }>;
 

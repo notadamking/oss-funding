@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { DEFAULT_TIERS } from "./tiers";
 
 /**
  * List all claimed projects
@@ -375,6 +376,21 @@ export const claimWithToken = mutation({
       });
     }
 
+    // Initialize default sponsorship tiers
+    for (const tier of DEFAULT_TIERS) {
+      await ctx.db.insert("sponsorshipTiers", {
+        projectId,
+        name: tier.name,
+        monthlyCostCents: tier.monthlyCostCents,
+        attentionTokens: tier.attentionTokens,
+        expectations: tier.expectations,
+        sortOrder: tier.sortOrder,
+        isDefault: true,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
     // Create notification for the user
     await ctx.db.insert("notifications", {
       userId: user._id,
@@ -511,6 +527,21 @@ export const claimWithOAuth = mutation({
         userId: user._id,
         role: "primary",
         addedAt: now,
+      });
+    }
+
+    // Initialize default sponsorship tiers
+    for (const tier of DEFAULT_TIERS) {
+      await ctx.db.insert("sponsorshipTiers", {
+        projectId,
+        name: tier.name,
+        monthlyCostCents: tier.monthlyCostCents,
+        attentionTokens: tier.attentionTokens,
+        expectations: tier.expectations,
+        sortOrder: tier.sortOrder,
+        isDefault: true,
+        createdAt: now,
+        updatedAt: now,
       });
     }
 

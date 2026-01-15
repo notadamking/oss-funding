@@ -8,6 +8,70 @@ All notable changes to the Open Source Sustainability Platform are documented he
 
 ### Added
 
+- **2026-01-14:** Implemented Sponsorship Tiers System
+  - Added `sponsorshipTiers` table to Convex schema with fields: projectId, name, monthlyCostCents, attentionTokens, expectations, sortOrder, isDefault
+  - Created `convex/tiers.ts` with full CRUD operations: listByProject, get, getTierForAmount, initializeDefaults, create, update, remove, reorder
+  - Default tiers: Supporter ($5/5 tokens), Bronze ($25/15), Silver ($100/40), Gold ($500/100), Platinum ($2000/300)
+  - Tiers auto-initialized when project is claimed via token or OAuth
+  - Custom amount sponsorships auto-placed in highest qualifying tier
+  - Created UI components: TierCard, TierList, TierEditor, TierManager
+  - Per SPEC.md Section 4.2: Sponsorship Tiers
+
+- **2026-01-14:** Implemented Governance Votes System
+  - Added `governanceVotes` table with fields: projectId, type, title, description, options, durationDays, visibility, votingMethod, status, results, closesAt
+  - Added `voteResponses` table for tracking individual votes with tokensSpent and votingPower
+  - Created `convex/governanceVotes.ts` with: create, publish, castVote, closeVote, archive, autoCloseExpiredVotes
+  - Vote types: advisory_poll, priority_vote, direction_vote
+  - Voting methods: simple_majority, ranked_choice, quadratic
+  - Quadratic voting: votingPower = sqrt(tokensSpent)
+  - Vote lifecycle: draft -> active -> closed -> archived
+  - Created UI components: VoteCard, VoteList, CreateVoteModal, CastVoteModal
+  - Per SPEC.md Section 4.8: Governance Votes
+
+- **2026-01-14:** Updated Database Schema for New Features
+  - Added `sponsorshipTiers` table for tier configuration
+  - Added `governanceVotes` and `voteResponses` tables for governance
+  - Updated `sponsorships` table with tierId and tierName fields
+  - Updated `votes` table to support "package" target type for package-level tokens
+  - Updated `notifications` table with new types: governance_vote_created, governance_vote_closed, tier_modified, maintainer_sync, package_linked, package_discovered
+
+### Changed
+
+- **2026-01-14:** Updated Bounty Creation to PR-Only
+  - Removed issue bounty creation option from CreateBountyModal
+  - Bounties can now only be created for Pull Requests, not issues
+  - Added GitHub API integration to fetch open PRs for dropdown selection
+  - PR selection via dropdown instead of manual number entry
+  - Updated UI to show PR details including author and draft status
+  - Per SPEC.md Section 4.7: PR Review Bounties (Maintainer-Only)
+  - Per DECISIONS.md #005: Issue bounties removed to preserve maintainer incentives
+
+- **2026-01-14:** Updated SPEC.md with New Features
+  - Added Section 2.3: Maintainer Sync (auto-sync from GitHub collaborators)
+  - Added Section 2.7: Development Mode (accelerated claim for testing)
+  - Added Section 4.2: Sponsorship Tiers (configurable funding levels)
+  - Added Section 4.8: Governance Votes (project owner polls)
+  - Updated Section 4.7: PR Review Bounties clarification
+  - Added glossary entries for new concepts
+
+- **2026-01-14:** Updated PRD.json with New Features
+  - Added features: sponsorship-tiers, governance-votes, maintainer-sync, dev-mode-accelerated-claim, project-page-tiers, scheduled-jobs
+  - Updated pr-review-bounties feature with PR-only requirement
+  - Added user stories for tier configuration, governance voting, PR bounties
+  - Added platform journeys for tier management and governance flows
+
+- **2026-01-13:** Implemented OAuth Verification for Project Claiming
+  - Added OAuth verification as a new verification method for instant project claiming
+  - Created `/api/github/verify-oauth` endpoint to initiate GitHub OAuth flow with `repo` scope
+  - Created `/api/github/verify-callback` endpoint to handle OAuth callback and verify admin access
+  - Added `githubCredentials` table to Convex schema for OAuth token storage
+  - Added `claimWithOAuth` mutation in `convex/projects.ts` for OAuth-verified claims
+  - Updated `/projects/claim/verify` page to show OAuth as the recommended option
+  - Updated `/projects/claim/confirm` page with OAuth verification flow UI
+  - OAuth verification checks if user has admin access to the repository via GitHub API
+  - Instant verification for repository administrators - no file changes needed
+  - Per SPEC.md section 2: "OAuth-based access check: Platform verifies admin-level OAuth authorization on the repo."
+
 - **2026-01-13:** Initialized project documentation structure
   - Created PRD.json with 38 features extracted from SPEC.md
   - Features organized by category (functional, infrastructure)

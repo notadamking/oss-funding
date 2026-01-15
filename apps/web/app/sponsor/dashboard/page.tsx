@@ -55,6 +55,8 @@ export default function SponsorDashboardPage() {
   // TODO: Fetch sponsor data from Convex once auth is configured
   const stats = {
     totalContributed: 0,
+    oneTimeTotal: 0,
+    recurringMonthly: 0,
     activeSponsorships: 0,
     projectsSupported: 0,
     pendingPayouts: 0,
@@ -68,6 +70,7 @@ export default function SponsorDashboardPage() {
     type: "one_time" | "recurring";
     status: string;
     startedAt: number;
+    nextBillingDate?: number;
   }> = [];
 
   const recentActivity: Array<{
@@ -99,7 +102,7 @@ export default function SponsorDashboardPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4 mb-8">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -117,13 +120,16 @@ export default function SponsorDashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Active Sponsorships
+              Monthly Recurring
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{stats.activeSponsorships}</p>
+            <p className="text-2xl font-bold text-green-600">
+              ${(stats.recurringMonthly / 100).toFixed(2)}
+            </p>
             <p className="text-xs text-muted-foreground mt-1">
-              Recurring contributions
+              {stats.activeSponsorships} active subscription
+              {stats.activeSponsorships !== 1 ? "s" : ""}
             </p>
           </CardContent>
         </Card>
@@ -131,13 +137,16 @@ export default function SponsorDashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Projects Supported
+              One-time Contributions
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{stats.projectsSupported}</p>
+            <p className="text-2xl font-bold">
+              ${(stats.oneTimeTotal / 100).toFixed(2)}
+            </p>
             <p className="text-xs text-muted-foreground mt-1">
-              Unique projects
+              {stats.projectsSupported} project
+              {stats.projectsSupported !== 1 ? "s" : ""} supported
             </p>
           </CardContent>
         </Card>
@@ -196,14 +205,20 @@ export default function SponsorDashboardPage() {
                           {sponsorship.projectOwner}/{sponsorship.projectName}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Since{" "}
-                          {new Date(sponsorship.startedAt).toLocaleDateString()}
+                          {sponsorship.type === "recurring" && sponsorship.nextBillingDate ? (
+                            <>Next billing: {new Date(sponsorship.nextBillingDate).toLocaleDateString()}</>
+                          ) : (
+                            <>Since {new Date(sponsorship.startedAt).toLocaleDateString()}</>
+                          )}
                         </p>
                       </div>
                     </div>
                     <div className="text-right">
                       <p className="font-medium">
                         ${(sponsorship.amountCents / 100).toFixed(2)}
+                        {sponsorship.type === "recurring" && (
+                          <span className="text-muted-foreground font-normal">/mo</span>
+                        )}
                       </p>
                       <Badge
                         variant={

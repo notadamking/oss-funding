@@ -1,44 +1,76 @@
-# TODO.md - OAuth Verification for Project Claiming
+# TODO.md - Sponsorship Tiers & Governance Votes
 
-## PRD Reference
-- `oauth-verification` (PRD.json)
-- `project-claiming-ownership` (PRD.json - step 4)
+## PRD References
+- `sponsorship-tiers` (PRD.json) - Section 4.2
+- `governance-votes` (PRD.json) - Section 4.8
+- `project-page-tiers` (PRD.json) - Section 6.2
+- `project-page-governance` (PRD.json) - Section 6.2
+- `pr-review-bounties` (PRD.json) - Fix bounty creation to PR-only
 
 ## Implementation Plan
 
-### Phase 1: Backend Infrastructure
-- [x] Update PRD.json with OAuth verification feature
-- [x] Configure GitHub OAuth flow with `repo` scope for permission checks
-- [x] Create `/api/github/verify-oauth` endpoint to initiate OAuth flow
-- [x] Create `/api/github/verify-callback` endpoint to handle callback and verify admin access
+### Phase 1: Database Schema Updates
+- [x] Add `sponsorshipTiers` table to Convex schema
+  - Fields: projectId, name, monthlyCost, attentionTokens, expectations (array), sortOrder
+- [x] Add `governanceVotes` table to Convex schema
+  - Fields: projectId, type, title, description, options, duration, visibility, votingMethod, status, createdAt, closesAt
+- [x] Add `voteResponses` table for tracking individual votes
+  - Fields: voteId, userId, optionIndex, tokensSpent, votingPower
+- [x] Add default tiers seed data constant
 
-### Phase 2: Convex Backend
-- [x] Add `githubCredentials` table to schema for OAuth token storage
-- [x] Add `claimWithOAuth` mutation in `convex/projects.ts`
-- [x] Create `convex/github.ts` with credential management functions
-- [x] Fix user lookup to use `getAuthUserId` from @convex-dev/auth/server
+### Phase 2: Sponsorship Tiers Backend
+- [x] Create `convex/tiers.ts` with mutations and queries
+  - listByProject: Get all tiers for a project
+  - create: Add new tier
+  - update: Modify existing tier
+  - delete: Remove tier
+  - initializeDefaults: Create default tiers for new project
+- [x] Update `convex/projects.ts` claim flow to initialize default tiers
+- [x] getTierForAmount: Find appropriate tier for custom amount
 
-### Phase 3: Frontend Integration
-- [x] Enable OAuth verification option in `/projects/claim/verify` page
-- [x] Implement OAuth verification flow in `/projects/claim/confirm` page
-- [x] Add user feedback for success/failure states
-- [x] Display GitHub username after successful verification
-- [x] Add browser-compatible base64url decoding for verification token
+### Phase 3: Governance Votes Backend
+- [x] Create `convex/governanceVotes.ts` with mutations and queries
+  - listByProject: Get all votes for a project
+  - create: Create new vote (owner only)
+  - castVote: Submit vote with tokens
+  - closeVote: Close voting (manual or scheduled)
+  - archive: Archive completed vote
+- [x] Implement quadratic voting calculation: power = sqrt(tokensSpent)
+- [x] Create internal mutation for auto-closing votes at expiry
 
-### Phase 4: Edge Cases & Polish
-- [x] Handle no admin access gracefully (redirect with error message)
-- [x] Handle expired state tokens (10 minute expiry)
-- [x] Handle GitHub API errors
-- [x] Add appropriate error messages for all failure cases
-- [x] Support separate `GITHUB_VERIFY_CLIENT_ID`/`GITHUB_VERIFY_CLIENT_SECRET` for verification OAuth app
+### Phase 4: Tiers UI Components
+- [x] Create `components/tiers/TierCard.tsx` - Display single tier
+- [x] Create `components/tiers/TierList.tsx` - List all tiers for sponsors
+- [x] Create `components/tiers/TierEditor.tsx` - Add/edit tier form
+- [x] Create `components/tiers/TierManager.tsx` - Full tier management for owners
 
-## Status: Complete ✓
+### Phase 5: Governance Votes UI Components
+- [x] Create `components/governance/VoteCard.tsx` - Display single vote
+- [x] Create `components/governance/VoteList.tsx` - List active/past votes
+- [x] Create `components/governance/CreateVoteModal.tsx` - Vote creation form
+- [x] Create `components/governance/CastVoteModal.tsx` - Voting interface
+- [ ] Create `components/governance/VoteResults.tsx` - Results visualization (deferred)
 
-All items complete. OAuth verification is now fully functional as a verification method for claiming projects.
+### Phase 6: Project Page Integration
+- [ ] Add Tiers tab to project detail page (components ready)
+- [ ] Update Governance tab with vote management (components ready)
+- [ ] Update Overview tab to show tier information and active votes
 
-### Configuration
-Requires a separate GitHub OAuth App with callback URL `/api/github/verify-callback`:
-- `GITHUB_VERIFY_CLIENT_ID` - Client ID for verification OAuth app
-- `GITHUB_VERIFY_CLIENT_SECRET` - Client secret for verification OAuth app
+### Phase 7: Fix PR-Only Bounties
+- [x] Update CreateBountyModal to only allow PR selection
+- [x] Add GitHub API call to fetch open PRs for dropdown
+- [x] Remove issue selection option from bounty creation
 
-Falls back to `AUTH_GITHUB_ID`/`AUTH_GITHUB_SECRET` if dedicated credentials not set.
+### Phase 8: Testing & Polish
+- [ ] Test tier creation, editing, deletion
+- [ ] Test custom amount tier placement logic
+- [ ] Test governance vote lifecycle (create, vote, close, archive)
+- [ ] Test quadratic voting calculations
+- [ ] Test PR-only bounty creation
+- [x] Update CHANGELOG.md with all changes
+- [x] Update PRD.json to mark features as complete
+
+## Notes
+- Default tiers: Supporter ($5/5 tokens), Bronze ($25/15), Silver ($100/40), Gold ($500/100), Platinum ($2000/300)
+- Governance votes are advisory only - maintainers retain full authority
+- PR bounties load from GitHub API to populate dropdown

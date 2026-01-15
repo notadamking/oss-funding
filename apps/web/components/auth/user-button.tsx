@@ -70,7 +70,7 @@ export function UserButton({ user }: UserButtonProps) {
           <Link href="/sponsor/dashboard">Sponsor Dashboard</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href="/settings">Settings</Link>
+          <Link href="/sponsor/settings">Settings</Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
