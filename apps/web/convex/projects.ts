@@ -561,6 +561,129 @@ export const claimWithOAuth = mutation({
 });
 
 /**
+ * Update ownership classification for a project
+ * Per SPEC.md Section 2.2
+ */
+export const updateOwnership = mutation({
+  args: {
+    projectId: v.id("projects"),
+    ownerType: v.union(
+      v.literal("individual"),
+      v.literal("community"),
+      v.literal("company")
+    ),
+    ownerName: v.string(),
+    companyType: v.optional(v.union(
+      v.literal("for_profit"),
+      v.literal("public_benefit"),
+      v.literal("non_profit")
+    )),
+    reason: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Not authenticated");
+    }
+
+    const project = await ctx.db.get(args.projectId);
+    if (!project) {
+      throw new Error("Project not found");
+    }
+
+    // Check if user is a primary maintainer
+    const maintainer = await ctx.db
+      .query("projectMaintainers")
+      .withIndex("by_project_and_user", (q) =>
+        q.eq("projectId", args.projectId).eq("userId", userId)
+      )
+      .first();
+
+    if (!maintainer || maintainer.role !== "primary") {
+      throw new Error("Only primary maintainers can update ownership classification");
+    }
+
+    const now = Date.now();
+    const isChange = project.ownerType !== undefined;
+
+    // Create audit log entry
+    await ctx.db.insert("ownershipAuditLogs", {
+      projectId: args.projectId,
+      changedBy: userId,
+      previousOwnerType: project.ownerType,
+      previousOwnerName: project.ownerName,
+      previousCompanyType: project.companyType,
+      newOwnerType: args.ownerType,
+      newOwnerName: args.ownerName,
+      newCompanyType: args.companyType,
+      requiresReverification: isChange, // Re-verification required for changes
+      reason: args.reason,
+      changedAt: now,
+    });
+
+    // Update project
+    await ctx.db.patch(args.projectId, {
+      ownerType: args.ownerType,
+      ownerName: args.ownerName,
+      companyType: args.ownerType === "company" ? args.companyType : undefined,
+      updatedAt: now,
+    });
+
+    // If this is a change (not initial setup), notify about the change
+    if (isChange) {
+      await ctx.db.insert("notifications", {
+        userId,
+        type: "ownership_change",
+        title: "Ownership Classification Updated",
+        message: `Ownership classification for ${project.repoOwner}/${project.repoName} has been updated to ${args.ownerType}: ${args.ownerName}.`,
+        projectId: args.projectId,
+        read: false,
+        createdAt: now,
+      });
+    }
+
+    return { success: true };
+  },
+});
+
+/**
+ * Get ownership classification for a project
+ */
+export const getOwnership = query({
+  args: {
+    projectId: v.id("projects"),
+  },
+  handler: async (ctx, args) => {
+    const project = await ctx.db.get(args.projectId);
+    if (!project) {
+      return null;
+    }
+
+    return {
+      ownerType: project.ownerType,
+      ownerName: project.ownerName,
+      companyType: project.companyType,
+    };
+  },
+});
+
+/**
+ * Get ownership audit history for a project
+ */
+export const getOwnershipHistory = query({
+  args: {
+    projectId: v.id("projects"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("ownershipAuditLogs")
+      .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
+      .order("desc")
+      .collect();
+  },
+});
+
+/**
  * Get project with its funding pool
  */
 export const getWithFunding = query({

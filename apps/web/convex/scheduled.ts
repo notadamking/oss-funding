@@ -1,4 +1,5 @@
-import { mutation, query } from "./_generated/server";
+import { mutation, query, internalMutation } from "./_generated/server";
+import { internal } from "./_generated/api";
 
 /**
  * Scheduled Functions for Fund Lifecycle Management
@@ -183,6 +184,117 @@ export const resetAttentionTokens = mutation({
   handler: async () => {
     // Placeholder - user roles/tiers need to be re-added to schema
     return { usersReset: 0 };
+  },
+});
+
+/**
+ * Daily maintainer sync for all claimed projects
+ * Per SPEC.md Section 2.3: Maintainer Sync
+ * Should be run daily via Convex cron
+ */
+export const dailyMaintainerSync = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    // Get all claimed projects
+    const claimedProjects = await ctx.db
+      .query("projects")
+      .withIndex("by_status", (q) => q.eq("status", "claimed"))
+      .collect();
+
+    let scheduled = 0;
+
+    for (const project of claimedProjects) {
+      // Schedule a sync for each project (staggered to avoid rate limits)
+      await ctx.scheduler.runAfter(
+        scheduled * 2000, // 2 seconds between each
+        internal.maintainerSync.syncFromGitHub,
+        {
+          projectId: project._id,
+          syncType: "scheduled",
+        }
+      );
+      scheduled++;
+    }
+
+    return { projectsScheduled: scheduled };
+  },
+});
+
+/**
+ * Auto-close expired governance votes
+ * Per SPEC.md Section 4.8: Governance Votes
+ * Should be run hourly via Convex cron
+ */
+export const autoCloseExpiredVotes = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+
+    // Find all active votes that have passed their close time
+    const activeVotes = await ctx.db
+      .query("governanceVotes")
+      .withIndex("by_status", (q) => q.eq("status", "active"))
+      .collect();
+
+    const expiredVotes = activeVotes.filter((v) => v.closesAt <= now);
+    let closed = 0;
+
+    for (const vote of expiredVotes) {
+      // Get all responses for this vote
+      const responses = await ctx.db
+        .query("voteResponses")
+        .withIndex("by_vote", (q) => q.eq("governanceVoteId", vote._id))
+        .collect();
+
+      // Calculate results
+      const resultMap = new Map<string, { totalVotingPower: number; voteCount: number }>();
+
+      for (const option of vote.options) {
+        resultMap.set(option.id, { totalVotingPower: 0, voteCount: 0 });
+      }
+
+      for (const response of responses) {
+        if (response.optionId) {
+          const current = resultMap.get(response.optionId);
+          if (current) {
+            current.totalVotingPower += response.votingPower;
+            current.voteCount += 1;
+          }
+        }
+      }
+
+      const results = Array.from(resultMap.entries()).map(([optionId, data]) => ({
+        optionId,
+        totalVotingPower: data.totalVotingPower,
+        voteCount: data.voteCount,
+      }));
+
+      // Update vote status
+      await ctx.db.patch(vote._id, {
+        status: "closed",
+        results,
+        closedAt: now,
+      });
+
+      // Notify project owner
+      const project = await ctx.db.get(vote.projectId);
+      if (project?.claimedBy) {
+        await ctx.db.insert("notifications", {
+          userId: project.claimedBy,
+          type: "governance_vote_closed",
+          title: "Governance Vote Closed",
+          message: `Vote "${vote.title}" has ended with ${responses.length} votes.`,
+          projectId: vote.projectId,
+          governanceVoteId: vote._id,
+          read: false,
+          createdAt: now,
+        });
+      }
+
+      closed++;
+    }
+
+    return { votesClosed: closed };
   },
 });
 

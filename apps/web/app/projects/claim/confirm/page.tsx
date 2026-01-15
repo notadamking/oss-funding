@@ -84,6 +84,7 @@ function ConfirmPageContent() {
   const searchParams = useSearchParams();
   const claimWithOAuth = useMutation(api.projects.claimWithOAuth);
   const claimWithToken = useMutation(api.projects.claimWithToken);
+  const [claimedProjectId, setClaimedProjectId] = useState<string | null>(null);
   const [repoData, setRepoData] = useState<{
     repo: ParsedRepo;
     metadata: RepoMetadata;
@@ -176,7 +177,7 @@ function ConfirmPageContent() {
           }
 
           // Call the Convex mutation to claim the project
-          await claimWithOAuth({
+          const result = await claimWithOAuth({
             provider: "github",
             repoOwner: data.repo.owner,
             repoName: data.repo.name,
@@ -194,6 +195,7 @@ function ConfirmPageContent() {
             verifiedAt: verificationData.verifiedAt,
           });
 
+          setClaimedProjectId(result.projectId);
           setClaimStatus("success");
           setRepoData(data);
         } catch (err) {
@@ -252,7 +254,7 @@ function ConfirmPageContent() {
       if (data.verification === verificationToken) {
         // Token verified! Now claim the project
         try {
-          await claimWithToken({
+          const result = await claimWithToken({
             provider: repoData.repo.provider,
             repoOwner: repoData.repo.owner,
             repoName: repoData.repo.name,
@@ -266,6 +268,7 @@ function ConfirmPageContent() {
             language: repoData.metadata.language ?? undefined,
             stars: repoData.metadata.stars,
           });
+          setClaimedProjectId(result.projectId);
           setClaimStatus("success");
           setError(null);
         } catch (claimErr) {
@@ -399,18 +402,34 @@ function ConfirmPageContent() {
                 claims.
               </AlertDescription>
             </Alert>
+            <Alert>
+              <AlertTitle>Complete Setup</AlertTitle>
+              <AlertDescription>
+                Set up your ownership classification to help sponsors understand
+                who maintains this project.
+              </AlertDescription>
+            </Alert>
             <div className="flex gap-3">
               <Button
+                onClick={() => {
+                  if (claimedProjectId) {
+                    router.push(`/projects/claim/setup?projectId=${claimedProjectId}`);
+                  } else {
+                    router.push(`/projects/${repoData.repo.owner}/${repoData.repo.name}`);
+                  }
+                }}
+              >
+                Complete Setup
+              </Button>
+              <Button
+                variant="outline"
                 onClick={() =>
                   router.push(
                     `/projects/${repoData.repo.owner}/${repoData.repo.name}`
                   )
                 }
               >
-                View Project Page
-              </Button>
-              <Button variant="outline" onClick={() => router.push("/projects/my")}>
-                My Projects
+                Skip for Now
               </Button>
             </div>
           </CardContent>

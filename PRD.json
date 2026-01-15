@@ -31,8 +31,8 @@
         "Create audit log for ownership classification changes",
         "Require re-verification for ownership classification changes"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Schema updated with ownerType, ownerName, companyType fields. OwnershipForm and OwnershipBadge components created. Post-claim setup page at /projects/claim/setup. updateOwnership mutation with audit logging in convex/projects.ts."
     },
     {
       "id": "maintainer-sync",
@@ -49,8 +49,8 @@
         "Store maintainer roles: Primary Maintainer, Maintainer, Payout Admin",
         "Display synced maintainers on project page overview"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "convex/maintainerSync.ts with syncFromGitHub action. Daily sync via scheduled.ts dailyMaintainerSync. maintainerSyncLogs table for audit. Manual sync trigger for project owners. Notifications sent on changes."
     },
     {
       "id": "oauth-verification",
@@ -128,8 +128,8 @@
         "Enable testing of project owner features (tiers, governance, bounties) without delay",
         "Ensure dev mode is never available in production environment"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "lib/dev-mode.ts with isDevModeEnabled(), getDelayedPayoutPeriodMs(), getDevModeConfig(). API endpoint at /api/dev-mode. Double-checks NODE_ENV !== production for safety."
     },
     {
       "id": "packages-first-class-entities",
@@ -144,8 +144,8 @@
         "Build package page UI showing funding and linkage status",
         "Prevent packages from independently claiming funds (must go through project)"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "packages and packageFunding tables in schema. convex/packages.ts with CRUD operations. PackageCard and PackageList components. lib/npm/registry.ts for NPM integration."
     },
     {
       "id": "package-funding",
@@ -160,8 +160,8 @@
         "Apply unclaimed fund timeline rules to unlinked packages (90/180/365 days)",
         "Show package funding in sponsor dashboards"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "fundPackage mutation in convex/packages.ts. accumulatedFundsCents tracked per package. Automatic transfer on linkToProject. packageFunding table tracks all contributions."
     },
     {
       "id": "project-package-linking",
@@ -179,8 +179,8 @@
         "Enable attention token assignment to linked packages",
         "Inherit project ownership classification for linked packages"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "linkToProject mutation. verifyPackageRepository and discoverPackagesForRepo in lib/npm. API routes at /api/packages/verify and /api/packages/discover."
     },
     {
       "id": "monorepo-support",
@@ -194,8 +194,8 @@
         "Support directory field in manifest for package source location",
         "Show all linked packages on project page"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "listByProject query returns all linked packages. repositoryDirectory field supports monorepo packages. All funding aggregates to single project pool."
     },
     {
       "id": "sponsorship-funding-targets",
@@ -546,8 +546,8 @@
         "Sponsor view: Assign attention tokens to specific packages",
         "Sponsor view: Package-level funding history"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "PackageList and PackageCard components. /app/packages page lists all packages. convex/packages.ts listByProject query. Package linking via API routes."
     },
     {
       "id": "project-page-funding",
@@ -681,8 +681,8 @@
         "Display repository link from manifest metadata if available",
         "Show funding summary (pre-link accumulated, post-link contributions, total)"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "/app/packages/[name]/page.tsx displays name, version, registry, link status, repository URL, and accumulated funding. Shows linked project info when verified."
     },
     {
       "id": "package-page-linked",
@@ -696,8 +696,8 @@
         "Display risk metrics (inherited from parent project)",
         "Show dependency tree (child packages/dependencies)"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "/app/packages/[name]/page.tsx shows parent project link with owner info. verifiedAt timestamp tracked in schema. OwnershipBadge displays inherited classification."
     },
     {
       "id": "package-page-unlinked",
@@ -710,8 +710,8 @@
         "Show call-to-action for potential claimants",
         "Display countdown timers for unclaimed fund milestones (90/180/365 days)"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "/app/packages/[name]/page.tsx shows accumulated funds, repository URL from metadata, CTA to claim project. Fund milestone countdown via firstFundedAt + daysSinceFirstFunding."
     },
     {
       "id": "convex-database-setup",
@@ -759,8 +759,8 @@
         "Implement package discovery for projects (find packages pointing to repo)",
         "Cache package metadata to reduce API calls"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "lib/npm/registry.ts with fetchNpmPackageMetadata, parseRepositoryUrl, verifyPackageRepository, discoverPackagesForRepo. API routes at /api/packages/[name], /api/packages/discover, /api/packages/verify. Metadata caching via lastMetadataSync field."
     },
     {
       "id": "scheduled-jobs",

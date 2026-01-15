@@ -8,6 +8,62 @@ All notable changes to the Open Source Sustainability Platform are documented he
 
 ### Added
 
+- **2026-01-14:** Implemented Ownership Classification System
+  - Added `ownerType`, `ownerName`, `companyType` fields to projects table in Convex schema
+  - Owner types: Individual, Community, Company
+  - Company types: For-profit, Public benefit, Non-profit
+  - Created `OwnershipForm` component for post-claim setup (`/projects/claim/setup`)
+  - Created `OwnershipBadge` component displaying ownership type with icon
+  - Added `updateOwnership` mutation with audit logging to `convex/projects.ts`
+  - Added `ownershipAuditLogs` table for tracking classification changes
+  - Per SPEC.md Section 2.2: Ownership Classification
+
+- **2026-01-14:** Implemented Maintainer Sync System
+  - Created `convex/maintainerSync.ts` with GitHub collaborators API integration
+  - `syncFromGitHub` internal action fetches repository collaborators with write/admin access
+  - `processSyncResults` mutation adds new collaborators, flags removed ones
+  - `triggerManualSync` mutation for project owners to initiate sync
+  - Added `maintainerSyncLogs` table for sync history and audit
+  - Added `dailyMaintainerSync` scheduled job in `convex/scheduled.ts`
+  - Notifications sent to primary maintainer on changes
+  - Per SPEC.md Section 2.3: Maintainer Sync
+
+- **2026-01-14:** Implemented Development Mode for Testing
+  - Created `lib/dev-mode.ts` with utilities: `isDevModeEnabled()`, `getDelayedPayoutPeriodMs()`, `getDevModeConfig()`
+  - DEV_MODE=true bypasses 7-day delayed payout (reduces to 1 minute)
+  - Double-checks NODE_ENV !== "production" for safety
+  - Created `/api/dev-mode` endpoint for checking dev mode status
+  - Per SPEC.md Section 2.7: Development Mode
+
+- **2026-01-14:** Implemented Packages System (First-Class Entities)
+  - Added `packages` table to Convex schema: name, registry, version, linkStatus, projectId, accumulatedFundsCents
+  - Added `packageFunding` table for tracking contributions to packages
+  - Link statuses: unlinked, pending_verification, verified
+  - Created `convex/packages.ts` with full CRUD operations
+  - Queries: getByName, getById, listByStatus, listByProject, search, getPackagesWithFunds, getFundingHistory
+  - Mutations: upsert, linkToProject, fundPackage
+  - Package funding accumulates for unlinked packages, transfers on linking
+  - Per SPEC.md Section 3: Packages as First-Class Entities
+
+- **2026-01-14:** Implemented NPM Registry Integration
+  - Created `lib/npm/registry.ts` with NPM API client
+  - `fetchNpmPackageMetadata()` fetches package info from registry
+  - `parseRepositoryUrl()` parses various repo URL formats (string, object, git://, etc.)
+  - `verifyPackageRepository()` verifies package.json repository field matches expected repo
+  - `discoverPackagesForRepo()` finds NPM packages pointing to a given repository
+  - Supports monorepo directory field parsing
+  - Created API routes: `/api/packages/[name]`, `/api/packages/discover`, `/api/packages/verify`
+  - Per SPEC.md Section 8: NPM Registry Integration
+
+- **2026-01-14:** Implemented Package UI Components and Pages
+  - Created `components/packages/package-card.tsx` for package display
+  - Created `components/packages/package-list.tsx` for package listing with pagination
+  - Created `/app/packages/page.tsx` for browsing all packages
+  - Created `/app/packages/[name]/page.tsx` for package detail view
+  - Package pages show funding status, link status, repository info
+  - Unlinked packages show accumulated funds and claim CTA
+  - Linked packages show parent project with inherited ownership
+
 - **2026-01-14:** Implemented Sponsorship Tiers System
   - Added `sponsorshipTiers` table to Convex schema with fields: projectId, name, monthlyCostCents, attentionTokens, expectations, sortOrder, isDefault
   - Created `convex/tiers.ts` with full CRUD operations: listByProject, get, getTierForAmount, initializeDefaults, create, update, remove, reorder

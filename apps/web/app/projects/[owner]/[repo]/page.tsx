@@ -29,6 +29,7 @@ import {
 import { DownstreamSettings, DependencyTree } from "@/components/allocation";
 import { VoteList, CreateVoteModal } from "@/components/governance";
 import { TierList, TierManager } from "@/components/tiers";
+import { OwnershipBadge } from "@/components/ownership";
 
 interface PageProps {
   params: Promise<{
@@ -150,7 +151,7 @@ export default function ProjectDetailPage({ params }: PageProps) {
             <AvatarFallback>{owner.slice(0, 2).toUpperCase()}</AvatarFallback>
           </Avatar>
           <div className="flex-1">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-3xl font-bold tracking-tight">
                 {owner}/{repo}
               </h1>
@@ -160,6 +161,11 @@ export default function ProjectDetailPage({ params }: PageProps) {
                 {project.status}
               </Badge>
               <Badge variant="outline">{project.planType} plan</Badge>
+              <OwnershipBadge
+                ownerType={project.ownerType}
+                ownerName={project.ownerName}
+                companyType={project.companyType}
+              />
             </div>
             <p className="text-muted-foreground mt-2">
               {project.description ?? "No description available"}

@@ -32,6 +32,19 @@ export default defineSchema({
     isFork: v.boolean(),
     parentRepoId: v.optional(v.string()),
 
+    // Ownership classification (per SPEC.md Section 2.2)
+    ownerType: v.optional(v.union(
+      v.literal("individual"),
+      v.literal("community"),
+      v.literal("company")
+    )),
+    ownerName: v.optional(v.string()), // Individual name, org name, or company name
+    companyType: v.optional(v.union(
+      v.literal("for_profit"),
+      v.literal("public_benefit"),
+      v.literal("non_profit")
+    )), // Only set when ownerType is "company"
+
     // Claim status
     status: v.union(
       v.literal("unclaimed"),
@@ -105,6 +118,67 @@ export default defineSchema({
     .index("by_project_and_user", ["projectId", "userId"]),
 
   /**
+   * Maintainer sync log - tracks GitHub collaborator sync events
+   * Per SPEC.md Section 2.3
+   */
+  maintainerSyncLogs: defineTable({
+    projectId: v.id("projects"),
+    // Sync result
+    syncType: v.union(
+      v.literal("initial"), // First sync on claim
+      v.literal("scheduled"), // Daily scheduled sync
+      v.literal("manual") // Manually triggered
+    ),
+    // Changes detected
+    addedMaintainers: v.array(v.object({
+      githubUsername: v.string(),
+      role: v.string(),
+    })),
+    removedMaintainers: v.array(v.object({
+      githubUsername: v.string(),
+      flaggedForReview: v.boolean(), // True - we don't auto-remove
+    })),
+    // Sync status
+    status: v.union(
+      v.literal("success"),
+      v.literal("failed"),
+      v.literal("partial") // Some operations failed
+    ),
+    errorMessage: v.optional(v.string()),
+    // Timestamps
+    syncedAt: v.number(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_synced_at", ["syncedAt"]),
+
+  /**
+   * Ownership audit log - tracks ownership classification changes
+   * Per SPEC.md Section 2.2
+   */
+  ownershipAuditLogs: defineTable({
+    projectId: v.id("projects"),
+    changedBy: v.id("users"),
+    // Previous values
+    previousOwnerType: v.optional(v.string()),
+    previousOwnerName: v.optional(v.string()),
+    previousCompanyType: v.optional(v.string()),
+    // New values
+    newOwnerType: v.string(),
+    newOwnerName: v.string(),
+    newCompanyType: v.optional(v.string()),
+    // Verification requirement
+    requiresReverification: v.boolean(),
+    reverificationCompleted: v.optional(v.boolean()),
+    reverificationCompletedAt: v.optional(v.number()),
+    // Reason for change
+    reason: v.optional(v.string()),
+    // Timestamp
+    changedAt: v.number(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_changed_at", ["changedAt"]),
+
+  /**
    * Project dependencies - tracks upstream/downstream relationships
    */
   projectDependencies: defineTable({
@@ -121,6 +195,78 @@ export default defineSchema({
   })
     .index("by_project", ["projectId"])
     .index("by_dependency", ["dependencyProjectId"]),
+
+  // ============================================
+  // Packages (per SPEC.md Section 3)
+  // ============================================
+
+  /**
+   * Packages - NPM packages that can accumulate funding
+   * Packages can be linked to projects via manifest verification
+   */
+  packages: defineTable({
+    // Package identity
+    name: v.string(), // e.g., "lodash", "@types/node"
+    registry: v.literal("npm"), // Currently only npm supported
+    version: v.optional(v.string()), // Latest known version
+
+    // Link status
+    linkStatus: v.union(
+      v.literal("unlinked"), // Not linked to any project
+      v.literal("pending_verification"), // Link requested, awaiting verification
+      v.literal("verified") // Successfully linked and verified
+    ),
+
+    // Linked project (if verified)
+    projectId: v.optional(v.id("projects")),
+    linkedAt: v.optional(v.number()),
+    linkedBy: v.optional(v.id("users")),
+
+    // Manifest metadata (from package.json)
+    repositoryUrl: v.optional(v.string()), // repository field
+    repositoryDirectory: v.optional(v.string()), // directory field for monorepos
+    homepage: v.optional(v.string()),
+    description: v.optional(v.string()),
+
+    // Accumulated funding (for unlinked packages)
+    accumulatedFundsCents: v.number(),
+    accumulatedCurrency: v.string(),
+
+    // Discovery info
+    discoveredAt: v.optional(v.number()), // When platform first saw this package
+    lastMetadataSync: v.optional(v.number()),
+
+    // Timestamps
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_name", ["name", "registry"])
+    .index("by_link_status", ["linkStatus"])
+    .index("by_project", ["projectId"]),
+
+  /**
+   * Package funding - tracks contributions to packages
+   */
+  packageFunding: defineTable({
+    packageId: v.id("packages"),
+    sponsorId: v.id("users"),
+    amountCents: v.number(),
+    currency: v.string(),
+    // Status of this contribution
+    status: v.union(
+      v.literal("pending"), // Package unlinked, funds held
+      v.literal("transferred"), // Package linked, funds moved to project
+      v.literal("redistributed") // Package unclaimed too long, funds redistributed
+    ),
+    // If transferred, which transaction
+    transferTransactionId: v.optional(v.id("transactions")),
+    // Timestamps
+    createdAt: v.number(),
+    transferredAt: v.optional(v.number()),
+  })
+    .index("by_package", ["packageId"])
+    .index("by_sponsor", ["sponsorId"])
+    .index("by_status", ["status"]),
 
   // ============================================
   // Funding & Sponsorships

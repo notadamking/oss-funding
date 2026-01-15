@@ -14,6 +14,8 @@ import type * as funding from "../funding.js";
 import type * as github from "../github.js";
 import type * as governanceVotes from "../governanceVotes.js";
 import type * as http from "../http.js";
+import type * as maintainerSync from "../maintainerSync.js";
+import type * as packages from "../packages.js";
 import type * as projects from "../projects.js";
 import type * as scheduled from "../scheduled.js";
 import type * as tiers from "../tiers.js";
@@ -32,6 +34,8 @@ declare const fullApi: ApiFromModules<{
   github: typeof github;
   governanceVotes: typeof governanceVotes;
   http: typeof http;
+  maintainerSync: typeof maintainerSync;
+  packages: typeof packages;
   projects: typeof projects;
   scheduled: typeof scheduled;
   tiers: typeof tiers;

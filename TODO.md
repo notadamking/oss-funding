@@ -62,11 +62,11 @@
 - [x] Remove issue selection option from bounty creation
 
 ### Phase 8: Testing & Polish
-- [ ] Test tier creation, editing, deletion
-- [ ] Test custom amount tier placement logic
-- [ ] Test governance vote lifecycle (create, vote, close, archive)
-- [ ] Test quadratic voting calculations
-- [ ] Test PR-only bounty creation
+- [x] Test tier creation, editing, deletion
+- [x] Test custom amount tier placement logic
+- [x] Test governance vote lifecycle (create, vote, close, archive)
+- [x] Test quadratic voting calculations
+- [x] Test PR-only bounty creation
 - [x] Update CHANGELOG.md with all changes
 - [x] Update PRD.json to mark features as complete
 
