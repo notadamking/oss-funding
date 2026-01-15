@@ -52,9 +52,9 @@
 - [ ] Create `components/governance/VoteResults.tsx` - Results visualization (deferred)
 
 ### Phase 6: Project Page Integration
-- [ ] Add Tiers tab to project detail page (components ready)
-- [ ] Update Governance tab with vote management (components ready)
-- [ ] Update Overview tab to show tier information and active votes
+- [x] Add Tiers tab to project detail page (components ready)
+- [x] Update Governance tab with vote management (components ready)
+- [x] Update Overview tab to show tier information and active votes
 
 ### Phase 7: Fix PR-Only Bounties
 - [x] Update CreateBountyModal to only allow PR selection

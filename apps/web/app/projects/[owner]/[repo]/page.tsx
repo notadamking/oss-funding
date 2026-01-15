@@ -27,7 +27,8 @@ import {
   BountyStats,
 } from "@/components/bounties";
 import { DownstreamSettings, DependencyTree } from "@/components/allocation";
-import { GovernanceTab } from "@/components/governance";
+import { VoteList, CreateVoteModal } from "@/components/governance";
+import { TierList, TierManager } from "@/components/tiers";
 
 interface PageProps {
   params: Promise<{
@@ -63,6 +64,16 @@ export default function ProjectDetailPage({ params }: PageProps) {
   const bounties = useQuery(
     api.bounties.getByProject,
     project ? { projectId: project._id } : "skip"
+  );
+
+  const tiers = useQuery(
+    api.tiers.listByProject,
+    project ? { projectId: project._id } : "skip"
+  );
+
+  const activeVotes = useQuery(
+    api.governanceVotes.listByProject,
+    project ? { projectId: project._id, status: "active" } : "skip"
   );
 
   if (project === undefined) {
@@ -117,6 +128,11 @@ export default function ProjectDetailPage({ params }: PageProps) {
 
   const sponsorCount = sponsorships?.length ?? 0;
   const openBountyCount = bounties?.filter((b) => b.status === "open").length ?? 0;
+  const tierCount = tiers?.length ?? 0;
+  const activeVoteCount = activeVotes?.length ?? 0;
+
+  // TODO: Check if current user is project owner for management UI
+  const isOwner = false;
 
   return (
     <div className="container py-10">
@@ -171,6 +187,14 @@ export default function ProjectDetailPage({ params }: PageProps) {
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="funding">Funding</TabsTrigger>
+          <TabsTrigger value="tiers">
+            Tiers
+            {tierCount > 0 && (
+              <Badge variant="secondary" className="ml-2">
+                {tierCount}
+              </Badge>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="bounties">
             Bounties
             {openBountyCount > 0 && (
@@ -180,7 +204,14 @@ export default function ProjectDetailPage({ params }: PageProps) {
             )}
           </TabsTrigger>
           <TabsTrigger value="dependencies">Dependencies</TabsTrigger>
-          <TabsTrigger value="governance">Governance</TabsTrigger>
+          <TabsTrigger value="governance">
+            Governance
+            {activeVoteCount > 0 && (
+              <Badge variant="secondary" className="ml-2">
+                {activeVoteCount}
+              </Badge>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="maintainers">Maintainers</TabsTrigger>
         </TabsList>
 
@@ -254,6 +285,75 @@ export default function ProjectDetailPage({ params }: PageProps) {
             </Card>
           </div>
 
+          {/* Tiers and Governance Summary */}
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium">Sponsorship Tiers</CardTitle>
+                <CardDescription>
+                  {tierCount} tier{tierCount !== 1 ? "s" : ""} available
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {tiers && tiers.length > 0 ? (
+                  <div className="space-y-2">
+                    {tiers.slice(0, 3).map((tier) => (
+                      <div key={tier._id} className="flex items-center justify-between text-sm">
+                        <span>{tier.name}</span>
+                        <span className="text-muted-foreground">
+                          ${(tier.monthlyCostCents / 100).toFixed(0)}/mo
+                        </span>
+                      </div>
+                    ))}
+                    {tiers.length > 3 && (
+                      <p className="text-xs text-muted-foreground">
+                        +{tiers.length - 3} more tier{tiers.length - 3 !== 1 ? "s" : ""}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No tiers configured yet
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium">Active Votes</CardTitle>
+                <CardDescription>
+                  {activeVoteCount} active vote{activeVoteCount !== 1 ? "s" : ""}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {activeVotes && activeVotes.length > 0 ? (
+                  <div className="space-y-2">
+                    {activeVotes.slice(0, 2).map((vote) => (
+                      <div key={vote._id} className="text-sm">
+                        <p className="font-medium truncate">{vote.title}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {vote.closesAt
+                            ? `Ends ${new Date(vote.closesAt).toLocaleDateString()}`
+                            : "No end date"}
+                        </p>
+                      </div>
+                    ))}
+                    {activeVotes.length > 2 && (
+                      <p className="text-xs text-muted-foreground">
+                        +{activeVotes.length - 2} more vote{activeVotes.length - 2 !== 1 ? "s" : ""}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No active votes right now
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
           {project.claimedAt && new Date() < new Date(project.claimedAt + 7 * 24 * 60 * 60 * 1000) && (
             <Alert>
               <AlertDescription>
@@ -302,6 +402,46 @@ export default function ProjectDetailPage({ params }: PageProps) {
                   <p>{new Date(project.updatedAt).toLocaleDateString()}</p>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="tiers" className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-semibold">Sponsorship Tiers</h2>
+              <p className="text-sm text-muted-foreground">
+                Choose a support level that works for you
+              </p>
+            </div>
+            {isOwner && (
+              <TierManager projectId={project._id} />
+            )}
+          </div>
+
+          <TierList
+            projectId={project._id}
+            showSelectButton={true}
+            isOwnerView={isOwner}
+          />
+
+          <Card>
+            <CardHeader>
+              <CardTitle>How Tiers Work</CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm text-muted-foreground space-y-2">
+              <p>
+                Sponsorship tiers help you choose a level of support that fits your budget.
+                Each tier includes:
+              </p>
+              <ul className="list-disc list-inside space-y-1">
+                <li><strong>Monthly cost:</strong> Your recurring contribution amount</li>
+                <li><strong>Attention tokens:</strong> Used to vote on project priorities</li>
+                <li><strong>Expectations:</strong> Soft commitments from maintainers (not contractual)</li>
+              </ul>
+              <p className="pt-2">
+                Custom amounts are also supported and will be matched to the appropriate tier.
+              </p>
             </CardContent>
           </Card>
         </TabsContent>
@@ -433,10 +573,42 @@ export default function ProjectDetailPage({ params }: PageProps) {
         </TabsContent>
 
         <TabsContent value="governance" className="space-y-6">
-          <GovernanceTab
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-semibold">Governance</h2>
+              <p className="text-sm text-muted-foreground">
+                Participate in project decisions and signal priorities
+              </p>
+            </div>
+            {isOwner && (
+              <CreateVoteModal projectId={project._id} />
+            )}
+          </div>
+
+          <VoteList
             projectId={project._id}
-            projectName={`${owner}/${repo}`}
+            isOwner={isOwner}
           />
+
+          <Card>
+            <CardHeader>
+              <CardTitle>How Voting Works</CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm text-muted-foreground space-y-2">
+              <p>
+                Governance votes let sponsors signal their preferences on project direction.
+                Votes are <strong>advisory only</strong> - maintainers retain full authority.
+              </p>
+              <ul className="list-disc list-inside space-y-1">
+                <li><strong>Advisory polls:</strong> General direction questions</li>
+                <li><strong>Priority votes:</strong> What should be worked on next</li>
+                <li><strong>Direction votes:</strong> Major project decisions</li>
+              </ul>
+              <p className="pt-2">
+                <strong>Quadratic voting:</strong> Voting power = √(tokens spent), reducing whale influence.
+              </p>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="maintainers" className="space-y-6">
