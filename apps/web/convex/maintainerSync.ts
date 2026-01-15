@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query, internalMutation, internalAction } from "./_generated/server";
+import { mutation, query, internalMutation, internalAction, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { getAuthUserId } from "@convex-dev/auth/server";
 
@@ -16,7 +16,7 @@ export const syncFromGitHub = internalAction({
       v.literal("manual")
     ),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<{ success: boolean; error?: string; added?: number; flagged?: number }> => {
     // Get project details
     const project = await ctx.runQuery(internal.maintainerSync.getProjectForSync, {
       projectId: args.projectId,
@@ -27,7 +27,13 @@ export const syncFromGitHub = internalAction({
     }
 
     // Get current maintainers from database
-    const currentMaintainers = await ctx.runQuery(internal.maintainerSync.getCurrentMaintainers, {
+    const currentMaintainers: Array<{
+      _id: string;
+      userId: string;
+      projectId: string;
+      role: string;
+      githubUsername?: string;
+    }> = await ctx.runQuery(internal.maintainerSync.getCurrentMaintainers, {
       projectId: args.projectId,
     });
 
@@ -56,7 +62,7 @@ export const syncFromGitHub = internalAction({
       }
 
       // Process the collaborators
-      const result = await ctx.runMutation(internal.maintainerSync.processSyncResults, {
+      const result: { success: boolean; added: number; flagged: number } = await ctx.runMutation(internal.maintainerSync.processSyncResults, {
         projectId: args.projectId,
         syncType: args.syncType,
         currentMaintainers,
@@ -86,7 +92,7 @@ export const syncFromGitHub = internalAction({
     }
 
     // Process the collaborators
-    const result = await ctx.runMutation(internal.maintainerSync.processSyncResults, {
+    const result: { success: boolean; added: number; flagged: number } = await ctx.runMutation(internal.maintainerSync.processSyncResults, {
       projectId: args.projectId,
       syncType: args.syncType,
       currentMaintainers,
@@ -200,16 +206,22 @@ interface GitHubCollaborator {
 
 // Internal queries for the action to use
 
-export const getProjectForSync = internalMutation({
+export const getProjectForSync = internalQuery({
   args: { projectId: v.id("projects") },
   handler: async (ctx, args) => {
     return await ctx.db.get(args.projectId);
   },
 });
 
-export const getCurrentMaintainers = internalMutation({
+export const getCurrentMaintainers = internalQuery({
   args: { projectId: v.id("projects") },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<Array<{
+    _id: string;
+    userId: string;
+    projectId: string;
+    role: string;
+    githubUsername?: string;
+  }>> => {
     const maintainers = await ctx.db
       .query("projectMaintainers")
       .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
@@ -220,7 +232,10 @@ export const getCurrentMaintainers = internalMutation({
       maintainers.map(async (m) => {
         const user = await ctx.db.get(m.userId);
         return {
-          ...m,
+          _id: m._id,
+          userId: m.userId,
+          projectId: m.projectId,
+          role: m.role,
           githubUsername: user?.name || undefined,
         };
       })
@@ -230,7 +245,7 @@ export const getCurrentMaintainers = internalMutation({
   },
 });
 
-export const getGitHubCredentials = internalMutation({
+export const getGitHubCredentials = internalQuery({
   args: { projectId: v.id("projects") },
   handler: async (ctx, args) => {
     const project = await ctx.db.get(args.projectId);

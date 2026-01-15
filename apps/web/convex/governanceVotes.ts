@@ -1,7 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query, internalMutation } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import type { Id } from "./_generated/dataModel";
 
 /**
  * List all governance votes for a project
@@ -187,7 +186,25 @@ export const create = mutation({
 
     // If published immediately, notify project sponsors
     if (args.publishImmediately) {
-      await notifySponsorsOfNewVote(ctx, args.projectId, voteId, args.title, project.name);
+      const sponsorships = await ctx.db
+        .query("sponsorships")
+        .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
+        .filter((q) => q.eq(q.field("status"), "active"))
+        .collect();
+
+      const notifyTime = Date.now();
+      for (const sponsorship of sponsorships) {
+        await ctx.db.insert("notifications", {
+          userId: sponsorship.sponsorId,
+          type: "governance_vote_created",
+          title: "New Governance Vote",
+          message: `${project.name} has created a new vote: "${args.title}"`,
+          projectId: args.projectId,
+          governanceVoteId: voteId,
+          read: false,
+          createdAt: notifyTime,
+        });
+      }
     }
 
     return voteId;
@@ -229,7 +246,25 @@ export const publish = mutation({
     });
 
     // Notify sponsors
-    await notifySponsorsOfNewVote(ctx, vote.projectId, args.voteId, vote.title, project.name);
+    const sponsorships = await ctx.db
+      .query("sponsorships")
+      .withIndex("by_project", (q) => q.eq("projectId", vote.projectId))
+      .filter((q) => q.eq(q.field("status"), "active"))
+      .collect();
+
+    const notifyTime = Date.now();
+    for (const sponsorship of sponsorships) {
+      await ctx.db.insert("notifications", {
+        userId: sponsorship.sponsorId,
+        type: "governance_vote_created",
+        title: "New Governance Vote",
+        message: `${project.name} has created a new vote: "${vote.title}"`,
+        projectId: vote.projectId,
+        governanceVoteId: args.voteId,
+        read: false,
+        createdAt: notifyTime,
+      });
+    }
 
     return { success: true };
   },
@@ -482,53 +517,3 @@ export const autoCloseExpiredVotes = internalMutation({
   },
 });
 
-/**
- * Helper function to notify sponsors of a new vote
- */
-async function notifySponsorsOfNewVote(
-  ctx: { db: { query: (table: string) => unknown; insert: (table: string, doc: unknown) => Promise<unknown> } },
-  projectId: Id<"projects">,
-  voteId: Id<"governanceVotes">,
-  voteTitle: string,
-  projectName: string
-) {
-  const db = ctx.db as {
-    query: (table: "sponsorships") => {
-      withIndex: (name: string, fn: (q: { eq: (field: string, value: Id<"projects">) => unknown }) => unknown) => {
-        filter: (fn: (q: { eq: (field: unknown, value: string) => unknown; field: (name: string) => unknown }) => unknown) => {
-          collect: () => Promise<Array<{ sponsorId: Id<"users"> }>>;
-        };
-      };
-    };
-    insert: (table: "notifications", doc: {
-      userId: Id<"users">;
-      type: string;
-      title: string;
-      message: string;
-      projectId: Id<"projects">;
-      governanceVoteId: Id<"governanceVotes">;
-      read: boolean;
-      createdAt: number;
-    }) => Promise<unknown>;
-  };
-
-  const sponsorships = await db
-    .query("sponsorships")
-    .withIndex("by_project", (q: { eq: (field: string, value: Id<"projects">) => unknown }) => q.eq("projectId", projectId))
-    .filter((q: { eq: (field: unknown, value: string) => unknown; field: (name: string) => unknown }) => q.eq(q.field("status"), "active"))
-    .collect();
-
-  const now = Date.now();
-  for (const sponsorship of sponsorships) {
-    await db.insert("notifications", {
-      userId: sponsorship.sponsorId,
-      type: "governance_vote_created",
-      title: "New Governance Vote",
-      message: `${projectName} has created a new vote: "${voteTitle}"`,
-      projectId,
-      governanceVoteId: voteId,
-      read: false,
-      createdAt: now,
-    });
-  }
-}
