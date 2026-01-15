@@ -141,7 +141,11 @@ export const createOneTimeSponsorship = mutation({
 
     // Get project to check payout delay
     const project = await ctx.db.get(args.projectId);
-    const payoutDelayMs = 7 * 24 * 60 * 60 * 1000; // 7 days default
+    // Dev mode: 1 minute delay for testing (per SPEC.md Section 2.7)
+    // Production: 7 days delay
+    const payoutDelayMs = project?.isDevMode
+      ? 60 * 1000 // 1 minute in dev mode
+      : 7 * 24 * 60 * 60 * 1000; // 7 days default
     const claimableAt = now + payoutDelayMs;
 
     // Create pending payout record

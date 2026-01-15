@@ -17,6 +17,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import type { ParsedRepo, RepoMetadata } from "@/lib/repo";
+import { useDevMode } from "@/hooks/use-dev-mode";
 
 type VerificationMethod = "token" | "oauth";
 type ClaimStatus = "pending" | "verifying" | "success" | "failed";
@@ -82,6 +83,7 @@ function decodeBase64Url(str: string): string {
 function ConfirmPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const devMode = useDevMode();
   const claimWithOAuth = useMutation(api.projects.claimWithOAuth);
   const claimWithToken = useMutation(api.projects.claimWithToken);
   const [claimedProjectId, setClaimedProjectId] = useState<string | null>(null);
@@ -193,6 +195,7 @@ function ConfirmPageContent() {
             githubUsername: verificationData.githubUsername,
             githubUserId: verificationData.githubUserId,
             verifiedAt: verificationData.verifiedAt,
+            isDevMode: devMode.enabled,
           });
 
           setClaimedProjectId(result.projectId);
@@ -267,6 +270,7 @@ function ConfirmPageContent() {
             topics: repoData.metadata.topics,
             language: repoData.metadata.language ?? undefined,
             stars: repoData.metadata.stars,
+            isDevMode: devMode.enabled,
           });
           setClaimedProjectId(result.projectId);
           setClaimStatus("success");
@@ -394,14 +398,26 @@ function ConfirmPageContent() {
                 <span>Verified via GitHub OAuth</span>
               </div>
             )}
-            <Alert>
-              <AlertTitle>7-Day Payout Delay Active</AlertTitle>
-              <AlertDescription>
-                Your project is now claimed. There is a 7-day waiting period
-                before you can receive payouts. This protects against fraudulent
-                claims.
-              </AlertDescription>
-            </Alert>
+            {devMode.enabled ? (
+              <Alert className="border-yellow-500 bg-yellow-50 dark:bg-yellow-950">
+                <AlertTitle className="text-yellow-700 dark:text-yellow-400">Development Mode Active</AlertTitle>
+                <AlertDescription className="text-yellow-600 dark:text-yellow-500">
+                  {devMode.warning || "Payout delays are reduced for testing."}{" "}
+                  {devMode.payoutDelayDays === 0
+                    ? "Payouts are instant in dev mode."
+                    : `Payout delay is ${devMode.payoutDelayDays} day(s) instead of 7.`}
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <Alert>
+                <AlertTitle>7-Day Payout Delay Active</AlertTitle>
+                <AlertDescription>
+                  Your project is now claimed. There is a 7-day waiting period
+                  before you can receive payouts. This protects against fraudulent
+                  claims.
+                </AlertDescription>
+              </Alert>
+            )}
             <Alert>
               <AlertTitle>Complete Setup</AlertTitle>
               <AlertDescription>

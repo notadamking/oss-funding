@@ -274,6 +274,8 @@ export const claimWithToken = mutation({
     topics: v.optional(v.array(v.string())),
     language: v.optional(v.string()),
     stars: v.optional(v.number()),
+    // Dev mode flag for accelerated claiming (per SPEC.md Section 2.7)
+    isDevMode: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     // Get the authenticated user ID using Convex Auth
@@ -320,6 +322,7 @@ export const claimWithToken = mutation({
         topics: args.topics,
         language: args.language,
         stars: args.stars,
+        isDevMode: args.isDevMode || false,
         updatedAt: now,
       });
     } else {
@@ -343,6 +346,7 @@ export const claimWithToken = mutation({
         verificationMethod: "token",
         planType: "free",
         platformFeeOptIn: false,
+        isDevMode: args.isDevMode || false,
         createdAt: now,
         updatedAt: now,
       });
@@ -428,6 +432,8 @@ export const claimWithOAuth = mutation({
     githubUsername: v.string(),
     githubUserId: v.number(),
     verifiedAt: v.number(),
+    // Dev mode flag for accelerated claiming (per SPEC.md Section 2.7)
+    isDevMode: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     // Get the authenticated user ID using Convex Auth
@@ -474,6 +480,7 @@ export const claimWithOAuth = mutation({
         topics: args.topics,
         language: args.language,
         stars: args.stars,
+        isDevMode: args.isDevMode || false,
         updatedAt: now,
       });
     } else {
@@ -497,6 +504,7 @@ export const claimWithOAuth = mutation({
         verificationMethod: "oauth",
         planType: "free",
         platformFeeOptIn: false,
+        isDevMode: args.isDevMode || false,
         createdAt: now,
         updatedAt: now,
       });

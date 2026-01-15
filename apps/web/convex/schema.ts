@@ -72,6 +72,10 @@ export default defineSchema({
     // Platform fee opt-in (for project owners)
     platformFeeOptIn: v.boolean(),
 
+    // Dev mode flag - allows accelerated claiming for testing
+    // Per SPEC.md Section 2.7: Development Mode
+    isDevMode: v.optional(v.boolean()),
+
     // Payout configuration (Paid Plan)
     maxPayoutPerPeriod: v.optional(v.number()),
     payoutPeriodDays: v.optional(v.number()),
