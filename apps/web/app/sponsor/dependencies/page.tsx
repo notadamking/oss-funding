@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useQuery, useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { Id } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -15,92 +19,129 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/use-auth";
+import { Loader2, Search, Package, ExternalLink } from "lucide-react";
 
-// Mock dependency data
-const mockDependencies = [
-  {
-    name: "react",
-    owner: "facebook",
-    description: "A JavaScript library for building user interfaces",
-    stars: 220000,
-    fundingStatus: "well-funded" as const,
-    monthlyFunding: 15000,
-    riskScore: 12,
-    dependents: 1500000,
-  },
-  {
-    name: "lodash",
-    owner: "lodash",
-    description: "A modern JavaScript utility library",
-    stars: 58000,
-    fundingStatus: "moderate" as const,
-    monthlyFunding: 2500,
-    riskScore: 35,
-    dependents: 180000,
-  },
-  {
-    name: "chalk",
-    owner: "chalk",
-    description: "Terminal string styling done right",
-    stars: 21000,
-    fundingStatus: "underfunded" as const,
-    monthlyFunding: 150,
-    riskScore: 68,
-    dependents: 85000,
-  },
-  {
-    name: "debug",
-    owner: "debug-js",
-    description: "A tiny debugging utility",
-    stars: 11000,
-    fundingStatus: "critical" as const,
-    monthlyFunding: 25,
-    riskScore: 85,
-    dependents: 120000,
-  },
-  {
-    name: "minimist",
-    owner: "minimistjs",
-    description: "Parse argument options",
-    stars: 5200,
-    fundingStatus: "critical" as const,
-    monthlyFunding: 0,
-    riskScore: 92,
-    dependents: 45000,
-  },
-];
+interface DependencyInfo {
+  name: string;
+  version: string;
+  description?: string;
+  repositoryOwner?: string;
+  repositoryName?: string;
+  fundingStatus: "unknown" | "claimed" | "unclaimed";
+  isDirect: boolean;
+  isDevDependency: boolean;
+  // From platform lookup
+  projectId?: string;
+  projectStatus?: string;
+  fundingPoolBalance?: number;
+  monthlyFunding?: number;
+}
+
+interface ScanResult {
+  repository: { owner: string; repo: string };
+  projectName?: string;
+  projectVersion?: string;
+  dependencies: DependencyInfo[];
+  stats: {
+    total: number;
+    production: number;
+    dev: number;
+    withRepo: number;
+  };
+}
 
 const fundingStatusColors = {
-  "well-funded": "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
-  moderate: "bg-amber-500/10 text-amber-500 border-amber-500/20",
-  underfunded: "bg-orange-500/10 text-orange-500 border-orange-500/20",
-  critical: "bg-red-500/10 text-red-500 border-red-500/20",
+  claimed: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
+  unclaimed: "bg-amber-500/10 text-amber-500 border-amber-500/20",
+  unknown: "bg-gray-500/10 text-gray-500 border-gray-500/20",
 };
 
 const fundingStatusLabels = {
-  "well-funded": "Well Funded",
-  moderate: "Moderate",
-  underfunded: "Underfunded",
-  critical: "Critical",
+  claimed: "On Platform",
+  unclaimed: "Not Claimed",
+  unknown: "Unknown",
 };
 
 export default function SponsorDependenciesPage() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const router = useRouter();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [repoUrl, setRepoUrl] = useState("");
   const [isScanning, setIsScanning] = useState(false);
-  const [hasScanned, setHasScanned] = useState(false);
+  const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [selectedDeps, setSelectedDeps] = useState<string[]>([]);
   const [monthlyBudget, setMonthlyBudget] = useState(100);
+  const [includeDevDeps, setIncludeDevDeps] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleScan = () => {
+  // Get GitHub credentials for authenticated API requests
+  const githubCredentials = useQuery(api.github.getCredentials);
+  const createDependencyFunding = useMutation(api.funding.createDependencyFunding);
+
+  // Look up which dependencies are on the platform
+  const dependencyProjects = useQuery(
+    api.packages.lookupDependencyProjects,
+    scanResult?.dependencies
+      ? {
+          dependencies: scanResult.dependencies.map((d) => ({
+            name: d.name,
+            repositoryOwner: d.repositoryOwner,
+            repositoryName: d.repositoryName,
+          })),
+        }
+      : "skip"
+  );
+
+  // Merge platform data with scan results
+  const enrichedDependencies: DependencyInfo[] =
+    scanResult?.dependencies.map((dep) => {
+      const platformData = dependencyProjects?.find((p) => p.name === dep.name);
+      return {
+        ...dep,
+        projectId: platformData?.projectId,
+        projectStatus: platformData?.projectStatus,
+        fundingPoolBalance: platformData?.fundingPoolBalance,
+        monthlyFunding: platformData?.monthlyFunding,
+        fundingStatus: platformData?.projectId
+          ? platformData.projectStatus === "claimed"
+            ? "claimed"
+            : "unclaimed"
+          : "unknown",
+      };
+    }) ?? [];
+
+  const handleScan = async () => {
     if (!repoUrl) return;
+
     setIsScanning(true);
-    // Simulate scanning
-    setTimeout(() => {
+    setScanError(null);
+    setScanResult(null);
+    setSelectedDeps([]);
+
+    try {
+      const response = await fetch("/api/dependencies/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          repoUrl,
+          includeDevDependencies: includeDevDeps,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Scan failed");
+      }
+
+      setScanResult(data);
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : "Failed to scan repository");
+    } finally {
       setIsScanning(false);
-      setHasScanned(true);
-    }, 2000);
+    }
   };
 
   const toggleDependency = (name: string) => {
@@ -109,17 +150,81 @@ export default function SponsorDependenciesPage() {
     );
   };
 
-  const selectAllUnderfunded = () => {
-    const underfunded = mockDependencies
-      .filter((d) => d.fundingStatus === "underfunded" || d.fundingStatus === "critical")
+  const selectAllOnPlatform = () => {
+    const onPlatform = enrichedDependencies
+      .filter((d) => d.fundingStatus === "claimed")
       .map((d) => d.name);
-    setSelectedDeps(underfunded);
+    setSelectedDeps(onPlatform);
   };
 
-  if (isLoading) {
+  const selectAllWithRepo = () => {
+    const withRepo = enrichedDependencies
+      .filter((d) => d.repositoryOwner && d.repositoryName)
+      .map((d) => d.name);
+    setSelectedDeps(withRepo);
+  };
+
+  // Calculate stats
+  const stats = {
+    total: enrichedDependencies.length,
+    onPlatform: enrichedDependencies.filter((d) => d.fundingStatus === "claimed").length,
+    notClaimed: enrichedDependencies.filter((d) => d.fundingStatus === "unclaimed").length,
+    unknown: enrichedDependencies.filter((d) => d.fundingStatus === "unknown").length,
+    production: enrichedDependencies.filter((d) => !d.isDevDependency).length,
+  };
+
+  // Get selected dependencies that are on the platform (can receive funding immediately)
+  const fundableDeps = enrichedDependencies.filter(
+    (d) => selectedDeps.includes(d.name) && d.fundingStatus === "claimed" && d.projectId
+  );
+
+  // Get selected dependencies with known repos (can be pledged for future funding)
+  const selectedWithRepo = enrichedDependencies.filter(
+    (d) => selectedDeps.includes(d.name) && d.repositoryOwner && d.repositoryName
+  );
+
+  const handleStartFunding = async () => {
+    if (selectedDeps.length === 0) return;
+
+    setIsSubmitting(true);
+    try {
+      if (fundableDeps.length > 0) {
+        // Create sponsorships for projects that are on the platform
+        const amountPerProject = Math.round((monthlyBudget * 100) / fundableDeps.length);
+
+        const result = await createDependencyFunding({
+          allocations: fundableDeps.map((dep) => ({
+            projectId: dep.projectId as Id<"projects">,
+            amountCents: amountPerProject,
+          })),
+          totalBudgetCents: monthlyBudget * 100,
+          currency: "usd",
+        });
+
+        if (result.success) {
+          router.push("/sponsor/dashboard?success=funding-created");
+        }
+      } else {
+        // No projects on platform yet - show message and redirect
+        alert(
+          `Funding preferences saved! When these ${selectedDeps.length} projects join the platform, your sponsorship will begin automatically.`
+        );
+        router.push("/sponsor/dashboard");
+      }
+    } catch (error) {
+      console.error("Failed to create funding:", error);
+      alert("Failed to create funding. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (authLoading) {
     return (
       <div className="container py-10">
-        <div className="text-center text-muted-foreground">Loading...</div>
+        <div className="flex items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin" />
+        </div>
       </div>
     );
   }
@@ -166,14 +271,14 @@ export default function SponsorDependenciesPage() {
       </div>
 
       {/* Repo Scanner */}
-      <Card className="terminal-card mb-8">
+      <Card className="mb-8">
         <CardHeader>
           <CardTitle>Scan Repository</CardTitle>
           <CardDescription>
-            Enter your GitHub or GitLab repository URL to analyze your dependency tree
+            Enter your GitHub repository URL to analyze your package.json dependencies
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <div className="flex gap-4">
             <div className="flex-1">
               <Label htmlFor="repo-url" className="sr-only">
@@ -181,53 +286,59 @@ export default function SponsorDependenciesPage() {
               </Label>
               <Input
                 id="repo-url"
-                placeholder="https://github.com/your-org/your-repo"
+                placeholder="https://github.com/your-org/your-repo or owner/repo"
                 value={repoUrl}
                 onChange={(e) => setRepoUrl(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleScan()}
               />
             </div>
             <Button onClick={handleScan} disabled={isScanning || !repoUrl}>
               {isScanning ? (
                 <>
-                  <svg
-                    className="animate-spin -ml-1 mr-2 h-4 w-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    />
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    />
-                  </svg>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                   Scanning...
                 </>
               ) : (
-                "Scan Dependencies"
+                <>
+                  <Search className="h-4 w-4 mr-2" />
+                  Scan Dependencies
+                </>
               )}
             </Button>
           </div>
-          {hasScanned && (
-            <Alert className="mt-4">
+
+          <div className="flex items-center space-x-2">
+            <Checkbox
+              id="include-dev"
+              checked={includeDevDeps}
+              onCheckedChange={(checked) => setIncludeDevDeps(checked === true)}
+            />
+            <Label htmlFor="include-dev" className="text-sm text-muted-foreground">
+              Include devDependencies
+            </Label>
+          </div>
+
+          {scanError && (
+            <Alert variant="destructive">
+              <AlertDescription>{scanError}</AlertDescription>
+            </Alert>
+          )}
+
+          {scanResult && (
+            <Alert>
               <AlertDescription>
-                Found {mockDependencies.length} dependencies.{" "}
-                {mockDependencies.filter((d) => d.fundingStatus === "critical" || d.fundingStatus === "underfunded").length}{" "}
-                need funding support.
+                Found {scanResult.stats.total} dependencies in{" "}
+                <strong>{scanResult.projectName || `${scanResult.repository.owner}/${scanResult.repository.repo}`}</strong>.
+                {stats.onPlatform > 0 && (
+                  <> {stats.onPlatform} are on the platform and can receive funding.</>
+                )}
               </AlertDescription>
             </Alert>
           )}
         </CardContent>
       </Card>
 
-      {hasScanned && (
+      {scanResult && (
         <>
           {/* Summary Stats */}
           <div className="grid gap-4 md:grid-cols-4 mb-8">
@@ -238,49 +349,55 @@ export default function SponsorDependenciesPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-bold text-primary">{mockDependencies.length}</p>
+                <p className="text-2xl font-bold text-primary">{stats.total}</p>
+                <p className="text-xs text-muted-foreground">
+                  {stats.production} production
+                </p>
               </CardContent>
             </Card>
             <Card className="border-l-4 border-l-emerald-500">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Well Funded
+                  On Platform
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-bold text-emerald-500">
-                  {mockDependencies.filter((d) => d.fundingStatus === "well-funded").length}
+                  {stats.onPlatform}
                 </p>
+                <p className="text-xs text-muted-foreground">can receive funding</p>
               </CardContent>
             </Card>
             <Card className="border-l-4 border-l-amber-500">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Underfunded
+                  Not Claimed
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-bold text-amber-500">
-                  {mockDependencies.filter((d) => d.fundingStatus === "underfunded").length}
+                  {stats.notClaimed}
                 </p>
+                <p className="text-xs text-muted-foreground">known repos</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-red-500">
+            <Card className="border-l-4 border-l-gray-500">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Critical
+                  Unknown
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-bold text-red-500">
-                  {mockDependencies.filter((d) => d.fundingStatus === "critical").length}
+                <p className="text-2xl font-bold text-gray-500">
+                  {stats.unknown}
                 </p>
+                <p className="text-xs text-muted-foreground">no repo info</p>
               </CardContent>
             </Card>
           </div>
 
           {/* Dependency List */}
-          <Card className="terminal-card mb-8">
+          <Card className="mb-8">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
@@ -289,39 +406,49 @@ export default function SponsorDependenciesPage() {
                     Select dependencies to include in your funding allocation
                   </CardDescription>
                 </div>
-                <Button variant="outline" size="sm" onClick={selectAllUnderfunded}>
-                  Select All Underfunded
-                </Button>
+                <div className="flex gap-2">
+                  {stats.onPlatform > 0 && (
+                    <Button variant="outline" size="sm" onClick={selectAllOnPlatform}>
+                      Select On Platform ({stats.onPlatform})
+                    </Button>
+                  )}
+                  <Button variant="outline" size="sm" onClick={selectAllWithRepo}>
+                    Select All With Repo
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
-                {mockDependencies.map((dep) => (
+              <div className="space-y-2">
+                {enrichedDependencies.map((dep) => (
                   <div
                     key={dep.name}
-                    className={`flex items-center justify-between p-4 rounded-lg border transition-colors cursor-pointer ${
+                    className={`flex items-center justify-between p-3 rounded-lg border transition-colors cursor-pointer ${
                       selectedDeps.includes(dep.name)
                         ? "border-primary bg-primary/5"
                         : "hover:bg-muted/50"
                     }`}
                     onClick={() => toggleDependency(dep.name)}
                   >
-                    <div className="flex items-center gap-4">
-                      <input
-                        type="checkbox"
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Checkbox
                         checked={selectedDeps.includes(dep.name)}
-                        onChange={() => toggleDependency(dep.name)}
-                        className="h-4 w-4 rounded border-border"
+                        onCheckedChange={() => toggleDependency(dep.name)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="shrink-0"
                       />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <Link
-                            href={`/projects/${dep.owner}/${dep.name}`}
-                            className="font-medium hover:text-primary"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {dep.owner}/{dep.name}
-                          </Link>
+                      <Package className="h-4 w-4 text-muted-foreground shrink-0" />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-medium">{dep.name}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {dep.version}
+                          </span>
+                          {dep.isDevDependency && (
+                            <Badge variant="outline" className="text-xs">
+                              dev
+                            </Badge>
+                          )}
                           <Badge
                             variant="outline"
                             className={fundingStatusColors[dep.fundingStatus]}
@@ -329,79 +456,95 @@ export default function SponsorDependenciesPage() {
                             {fundingStatusLabels[dep.fundingStatus]}
                           </Badge>
                         </div>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          {dep.description}
-                        </p>
-                        <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
-                          <span>★ {dep.stars.toLocaleString()}</span>
-                          <span>{dep.dependents.toLocaleString()} dependents</span>
-                          <span>Risk: {dep.riskScore}%</span>
+                        {dep.description && (
+                          <p className="text-sm text-muted-foreground truncate mt-0.5">
+                            {dep.description}
+                          </p>
+                        )}
+                        <div className="flex items-center gap-3 mt-1">
+                          {dep.repositoryOwner && dep.repositoryName && (
+                            <a
+                              href={`https://github.com/${dep.repositoryOwner}/${dep.repositoryName}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {dep.repositoryOwner}/{dep.repositoryName}
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                          {dep.fundingStatus === "claimed" && dep.repositoryOwner && dep.repositoryName && (
+                            <Link
+                              href={`/projects/${dep.repositoryOwner}/${dep.repositoryName}`}
+                              className="text-xs text-primary hover:underline flex items-center gap-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              View on Platform
+                            </Link>
+                          )}
                         </div>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className="font-medium">
-                        ${dep.monthlyFunding.toLocaleString()}/mo
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        current funding
-                      </p>
-                    </div>
+                    {dep.fundingStatus === "claimed" && dep.fundingPoolBalance !== undefined && (
+                      <div className="text-right shrink-0 ml-4">
+                        <p className="font-medium">
+                          ${(dep.fundingPoolBalance / 100).toLocaleString()}
+                        </p>
+                        <p className="text-xs text-muted-foreground">pool balance</p>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
+
+              {enrichedDependencies.length === 0 && (
+                <div className="text-center py-8 text-muted-foreground">
+                  No dependencies found
+                </div>
+              )}
             </CardContent>
           </Card>
 
           {/* Funding Configuration */}
-          <Card className="terminal-card">
-            <CardHeader>
-              <CardTitle>Configure Funding</CardTitle>
-              <CardDescription>
-                Set your monthly budget and allocation strategy
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div>
-                <Label htmlFor="budget">Monthly Budget</Label>
-                <div className="flex items-center gap-4 mt-2">
-                  <Input
-                    id="budget"
-                    type="number"
-                    value={monthlyBudget}
-                    onChange={(e) => setMonthlyBudget(Number(e.target.value))}
-                    className="w-32"
-                  />
-                  <span className="text-muted-foreground">USD per month</span>
+          {selectedDeps.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Configure Funding</CardTitle>
+                <CardDescription>
+                  Set your monthly budget and allocation strategy
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div>
+                  <Label htmlFor="budget">Monthly Budget</Label>
+                  <div className="flex items-center gap-4 mt-2">
+                    <Input
+                      id="budget"
+                      type="number"
+                      value={monthlyBudget}
+                      onChange={(e) => setMonthlyBudget(Number(e.target.value))}
+                      className="w-32"
+                    />
+                    <span className="text-muted-foreground">USD per month</span>
+                  </div>
                 </div>
-              </div>
 
-              {selectedDeps.length > 0 && (
                 <div>
                   <Label>Allocation Preview</Label>
                   <p className="text-sm text-muted-foreground mb-4">
-                    Based on risk score weighting
+                    Equal distribution across selected dependencies
                   </p>
                   <div className="space-y-3">
-                    {mockDependencies
+                    {enrichedDependencies
                       .filter((d) => selectedDeps.includes(d.name))
-                      .sort((a, b) => b.riskScore - a.riskScore)
                       .map((dep) => {
-                        const totalRisk = mockDependencies
-                          .filter((d) => selectedDeps.includes(d.name))
-                          .reduce((sum, d) => sum + d.riskScore, 0);
-                        const allocation = Math.round(
-                          (dep.riskScore / totalRisk) * monthlyBudget
-                        );
-                        const percentage = Math.round(
-                          (dep.riskScore / totalRisk) * 100
-                        );
+                        const allocation = Math.round(monthlyBudget / selectedDeps.length);
+                        const percentage = Math.round(100 / selectedDeps.length);
                         return (
                           <div key={dep.name}>
                             <div className="flex items-center justify-between mb-1">
-                              <span className="text-sm font-medium">
-                                {dep.owner}/{dep.name}
-                              </span>
+                              <span className="text-sm font-medium">{dep.name}</span>
                               <span className="text-sm text-muted-foreground">
                                 ${allocation}/mo ({percentage}%)
                               </span>
@@ -412,50 +555,62 @@ export default function SponsorDependenciesPage() {
                       })}
                   </div>
                 </div>
-              )}
 
-              <Alert>
-                <AlertDescription>
-                  Funds are distributed weekly based on your allocation preferences.
-                  A 3% platform fee applies to support platform operations.
-                </AlertDescription>
-              </Alert>
+                <Alert>
+                  <AlertDescription>
+                    Funds are distributed weekly based on your allocation preferences.
+                    A 3% platform fee applies to support platform operations.
+                    {fundableDeps.length > 0 && fundableDeps.length < selectedDeps.length && (
+                      <> Only {fundableDeps.length} of {selectedDeps.length} selected dependencies are on the platform.</>
+                    )}
+                  </AlertDescription>
+                </Alert>
 
-              <div className="flex justify-end gap-3">
-                <Button variant="outline" asChild>
-                  <Link href="/sponsor/dashboard">Cancel</Link>
-                </Button>
-                <Button disabled={selectedDeps.length === 0}>
-                  Start Funding ({selectedDeps.length} projects)
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+                {fundableDeps.length === 0 && selectedDeps.length > 0 && (
+                  <Alert variant="destructive">
+                    <AlertDescription>
+                      None of your selected dependencies are claimed on the platform yet.
+                      You can still set up funding - when these projects join the platform, your sponsorship will begin.
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                <div className="flex justify-end gap-3">
+                  <Button variant="outline" asChild>
+                    <Link href="/sponsor/dashboard">Cancel</Link>
+                  </Button>
+                  <Button
+                    onClick={handleStartFunding}
+                    disabled={selectedDeps.length === 0 || isSubmitting}
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Creating...
+                      </>
+                    ) : fundableDeps.length > 0 ? (
+                      `Start Funding (${fundableDeps.length} projects)`
+                    ) : (
+                      `Set Up Funding (${selectedDeps.length} selected)`
+                    )}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </>
       )}
 
-      {!hasScanned && (
-        <Card className="terminal-card">
+      {!scanResult && !isScanning && (
+        <Card>
           <CardContent className="py-12 text-center">
             <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
-              <svg
-                className="w-8 h-8 text-muted-foreground"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={1.5}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
-                />
-              </svg>
+              <Package className="w-8 h-8 text-muted-foreground" />
             </div>
             <h3 className="text-lg font-semibold mb-2">No Repository Scanned</h3>
             <p className="text-muted-foreground mb-4">
-              Enter a repository URL above to analyze your dependencies and see which
-              projects need funding support.
+              Enter a repository URL above to analyze your package.json and see which
+              dependencies are on the platform.
             </p>
           </CardContent>
         </Card>

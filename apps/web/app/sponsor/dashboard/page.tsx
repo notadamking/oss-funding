@@ -205,10 +205,21 @@ export default function SponsorDashboardPage() {
                           {sponsorship.projectOwner}/{sponsorship.projectName}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {sponsorship.type === "recurring" && sponsorship.nextBillingDate ? (
-                            <>Next billing: {new Date(sponsorship.nextBillingDate).toLocaleDateString()}</>
+                          {sponsorship.type === "recurring" &&
+                          sponsorship.nextBillingDate ? (
+                            <>
+                              Next billing:{" "}
+                              {new Date(
+                                sponsorship.nextBillingDate
+                              ).toLocaleDateString()}
+                            </>
                           ) : (
-                            <>Since {new Date(sponsorship.startedAt).toLocaleDateString()}</>
+                            <>
+                              Since{" "}
+                              {new Date(
+                                sponsorship.startedAt
+                              ).toLocaleDateString()}
+                            </>
                           )}
                         </p>
                       </div>
@@ -217,7 +228,9 @@ export default function SponsorDashboardPage() {
                       <p className="font-medium">
                         ${(sponsorship.amountCents / 100).toFixed(2)}
                         {sponsorship.type === "recurring" && (
-                          <span className="text-muted-foreground font-normal">/mo</span>
+                          <span className="text-muted-foreground font-normal">
+                            /mo
+                          </span>
                         )}
                       </p>
                       <Badge
@@ -227,7 +240,9 @@ export default function SponsorDashboardPage() {
                             : "secondary"
                         }
                       >
-                        {sponsorship.type === "recurring" ? "Monthly" : "One-time"}
+                        {sponsorship.type === "recurring"
+                          ? "Monthly"
+                          : "One-time"}
                       </Badge>
                     </div>
                   </Link>
@@ -274,23 +289,6 @@ export default function SponsorDashboardPage() {
           </CardContent>
         </Card>
       </div>
-
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle>Quick Actions</CardTitle>
-        </CardHeader>
-        <CardContent className="flex gap-4">
-          <Button variant="outline" asChild>
-            <Link href="/projects">Find Projects to Sponsor</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link href="/bounties">Browse Bounties</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link href="/sponsor/settings">Manage Settings</Link>
-          </Button>
-        </CardContent>
-      </Card>
     </div>
   );
 }

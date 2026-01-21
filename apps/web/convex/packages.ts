@@ -394,3 +394,65 @@ export const search = query({
       .slice(0, args.limit ?? 20);
   },
 });
+
+/**
+ * Look up funding status for multiple dependencies by their GitHub repository info
+ * Returns projects that match the given owner/repo combinations
+ */
+export const lookupDependencyProjects = query({
+  args: {
+    dependencies: v.array(
+      v.object({
+        name: v.string(),
+        repositoryOwner: v.optional(v.string()),
+        repositoryName: v.optional(v.string()),
+      })
+    ),
+  },
+  handler: async (ctx, args) => {
+    const results: Array<{
+      name: string;
+      projectId?: string;
+      projectStatus?: string;
+      fundingPoolBalance?: number;
+      monthlyFunding?: number;
+    }> = [];
+
+    for (const dep of args.dependencies) {
+      const result: (typeof results)[0] = { name: dep.name };
+
+      // Look up by repository if we have that info
+      if (dep.repositoryOwner && dep.repositoryName) {
+        const project = await ctx.db
+          .query("projects")
+          .withIndex("by_repo", (q) =>
+            q
+              .eq("provider", "github")
+              .eq("repoOwner", dep.repositoryOwner!)
+              .eq("repoName", dep.repositoryName!)
+          )
+          .first();
+
+        if (project) {
+          result.projectId = project._id;
+          result.projectStatus = project.status;
+
+          // Get funding pool balance
+          const pool = await ctx.db
+            .query("fundingPools")
+            .withIndex("by_project", (q) => q.eq("projectId", project._id))
+            .first();
+
+          if (pool) {
+            result.fundingPoolBalance = pool.availableBalance + pool.pendingBalance;
+            result.monthlyFunding = pool.totalReceived; // This could be improved with actual monthly calc
+          }
+        }
+      }
+
+      results.push(result);
+    }
+
+    return results;
+  },
+});

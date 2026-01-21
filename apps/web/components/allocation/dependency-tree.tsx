@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import {
   Card,
   CardContent,
@@ -10,70 +11,27 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Loader2, ExternalLink } from "lucide-react";
 
 interface DependencyNode {
   name: string;
   version: string;
+  description?: string;
   fundingUrl?: string;
   fundingStatus: "funded" | "underfunded" | "unknown";
+  repositoryOwner?: string;
+  repositoryName?: string;
+  isOnPlatform?: boolean;
   depth: number;
   children?: DependencyNode[];
 }
 
 interface DependencyTreeProps {
   projectId: string;
+  repoOwner: string;
+  repoName: string;
   onRefresh?: () => void;
 }
-
-// Mock dependency tree - will be fetched from package.json analysis
-const MOCK_TREE: DependencyNode[] = [
-  {
-    name: "react",
-    version: "18.3.1",
-    fundingStatus: "funded",
-    depth: 0,
-    children: [
-      { name: "loose-envify", version: "1.4.0", fundingStatus: "unknown", depth: 1 },
-    ],
-  },
-  {
-    name: "next",
-    version: "16.1.0",
-    fundingStatus: "funded",
-    fundingUrl: "https://opencollective.com/nextjs",
-    depth: 0,
-    children: [
-      { name: "@next/env", version: "16.1.0", fundingStatus: "funded", depth: 1 },
-      { name: "styled-jsx", version: "5.1.6", fundingStatus: "underfunded", depth: 1 },
-    ],
-  },
-  {
-    name: "tailwindcss",
-    version: "4.0.0",
-    fundingStatus: "funded",
-    fundingUrl: "https://github.com/sponsors/tailwindlabs",
-    depth: 0,
-  },
-  {
-    name: "convex",
-    version: "1.17.4",
-    fundingStatus: "funded",
-    depth: 0,
-  },
-  {
-    name: "effect",
-    version: "3.12.7",
-    fundingStatus: "underfunded",
-    fundingUrl: "https://github.com/sponsors/effect-ts",
-    depth: 0,
-  },
-  {
-    name: "zod",
-    version: "3.24.2",
-    fundingStatus: "underfunded",
-    depth: 0,
-  },
-];
 
 function DependencyItem({
   node,
@@ -93,40 +51,55 @@ function DependencyItem({
         className="flex items-center justify-between p-2 rounded hover:bg-muted/50 transition-colors"
         style={{ paddingLeft: `${8 + indent}px` }}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           {hasChildren && (
             <button
               onClick={onToggle}
-              className="w-5 h-5 flex items-center justify-center text-muted-foreground hover:text-foreground"
+              className="w-5 h-5 flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0"
             >
               {expanded ? "▼" : "▶"}
             </button>
           )}
-          {!hasChildren && <span className="w-5" />}
+          {!hasChildren && <span className="w-5 shrink-0" />}
           <span className="font-mono text-sm">{node.name}</span>
-          <span className="text-xs text-muted-foreground">@{node.version}</span>
+          <span className="text-xs text-muted-foreground shrink-0">@{node.version}</span>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge
-            variant={
-              node.fundingStatus === "funded"
-                ? "secondary"
-                : node.fundingStatus === "underfunded"
-                ? "destructive"
-                : "outline"
-            }
-            className="text-xs"
-          >
-            {node.fundingStatus}
-          </Badge>
-          {node.fundingUrl && (
-            <a
-              href={node.fundingUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+        <div className="flex items-center gap-2 shrink-0">
+          {node.isOnPlatform && (
+            <Badge variant="default" className="text-xs bg-emerald-500">
+              On Platform
+            </Badge>
+          )}
+          {!node.isOnPlatform && (
+            <Badge
+              variant={
+                node.fundingStatus === "funded"
+                  ? "secondary"
+                  : node.fundingStatus === "underfunded"
+                  ? "destructive"
+                  : "outline"
+              }
+              className="text-xs"
+            >
+              {node.fundingStatus}
+            </Badge>
+          )}
+          {node.isOnPlatform && node.repositoryOwner && node.repositoryName && (
+            <Link
+              href={`/projects/${node.repositoryOwner}/${node.repositoryName}`}
               className="text-xs text-primary hover:underline"
             >
-              Fund
+              View
+            </Link>
+          )}
+          {!node.isOnPlatform && node.repositoryOwner && node.repositoryName && (
+            <a
+              href={`https://github.com/${node.repositoryOwner}/${node.repositoryName}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-muted-foreground hover:text-primary"
+            >
+              <ExternalLink className="h-3 w-3" />
             </a>
           )}
         </div>
@@ -147,9 +120,12 @@ function DependencyItem({
   );
 }
 
-export function DependencyTree({ projectId, onRefresh }: DependencyTreeProps) {
+export function DependencyTree({ projectId, repoOwner, repoName, onRefresh }: DependencyTreeProps) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(false);
+  const [dependencies, setDependencies] = useState<DependencyNode[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   const toggleExpand = (name: string) => {
     const newExpanded = new Set(expanded);
@@ -161,19 +137,67 @@ export function DependencyTree({ projectId, onRefresh }: DependencyTreeProps) {
     setExpanded(newExpanded);
   };
 
-  const handleRefresh = async () => {
+  const fetchDependencies = useCallback(async () => {
     setIsLoading(true);
-    // TODO: Fetch from GitHub API
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setIsLoading(false);
-    onRefresh?.();
-  };
+    setError(null);
+
+    try {
+      const response = await fetch("/api/dependencies/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          repoUrl: `${repoOwner}/${repoName}`,
+          includeDevDependencies: false,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to fetch dependencies");
+      }
+
+      // Convert to DependencyNode format
+      const nodes: DependencyNode[] = data.dependencies.map((dep: {
+        name: string;
+        version: string;
+        description?: string;
+        repositoryOwner?: string;
+        repositoryName?: string;
+        fundingStatus?: string;
+      }) => ({
+        name: dep.name,
+        version: dep.version,
+        description: dep.description,
+        repositoryOwner: dep.repositoryOwner,
+        repositoryName: dep.repositoryName,
+        fundingStatus: dep.fundingStatus === "claimed" ? "funded" : "unknown",
+        isOnPlatform: dep.fundingStatus === "claimed",
+        depth: 0,
+      }));
+
+      setDependencies(nodes);
+      setHasLoaded(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to fetch dependencies");
+    } finally {
+      setIsLoading(false);
+      onRefresh?.();
+    }
+  }, [repoOwner, repoName, onRefresh]);
+
+  // Load dependencies on mount
+  useEffect(() => {
+    if (!hasLoaded) {
+      fetchDependencies();
+    }
+  }, [fetchDependencies, hasLoaded]);
 
   const stats = {
-    total: MOCK_TREE.length,
-    funded: MOCK_TREE.filter((d) => d.fundingStatus === "funded").length,
-    underfunded: MOCK_TREE.filter((d) => d.fundingStatus === "underfunded").length,
-    unknown: MOCK_TREE.filter((d) => d.fundingStatus === "unknown").length,
+    total: dependencies.length,
+    onPlatform: dependencies.filter((d) => d.isOnPlatform).length,
+    funded: dependencies.filter((d) => d.fundingStatus === "funded").length,
+    unknown: dependencies.filter((d) => d.fundingStatus === "unknown").length,
   };
 
   return (
@@ -183,48 +207,73 @@ export function DependencyTree({ projectId, onRefresh }: DependencyTreeProps) {
           <div>
             <CardTitle>Dependency Tree</CardTitle>
             <CardDescription>
-              Direct dependencies and their funding status
+              Direct dependencies from package.json
             </CardDescription>
           </div>
-          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isLoading}>
-            {isLoading ? "Scanning..." : "Refresh"}
+          <Button variant="outline" size="sm" onClick={fetchDependencies} disabled={isLoading}>
+            {isLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Scanning...
+              </>
+            ) : (
+              "Refresh"
+            )}
           </Button>
         </div>
       </CardHeader>
       <CardContent>
-        <div className="flex gap-4 mb-4 text-sm">
-          <div>
-            <span className="text-muted-foreground">Total:</span>{" "}
-            <span className="font-medium">{stats.total}</span>
+        {error && (
+          <div className="text-sm text-destructive mb-4">
+            {error}
           </div>
-          <div>
-            <span className="text-muted-foreground">Funded:</span>{" "}
-            <span className="font-medium text-green-600">{stats.funded}</span>
-          </div>
-          <div>
-            <span className="text-muted-foreground">Underfunded:</span>{" "}
-            <span className="font-medium text-red-600">{stats.underfunded}</span>
-          </div>
-          <div>
-            <span className="text-muted-foreground">Unknown:</span>{" "}
-            <span className="font-medium">{stats.unknown}</span>
-          </div>
-        </div>
+        )}
 
-        <div className="border rounded-lg divide-y">
-          {MOCK_TREE.map((node) => (
-            <DependencyItem
-              key={node.name}
-              node={node}
-              expanded={expanded.has(node.name)}
-              onToggle={() => toggleExpand(node.name)}
-            />
-          ))}
-        </div>
+        {!error && dependencies.length > 0 && (
+          <>
+            <div className="flex gap-4 mb-4 text-sm flex-wrap">
+              <div>
+                <span className="text-muted-foreground">Total:</span>{" "}
+                <span className="font-medium">{stats.total}</span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">On Platform:</span>{" "}
+                <span className="font-medium text-emerald-600">{stats.onPlatform}</span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Unknown:</span>{" "}
+                <span className="font-medium">{stats.unknown}</span>
+              </div>
+            </div>
+
+            <div className="border rounded-lg divide-y max-h-96 overflow-y-auto">
+              {dependencies.map((node) => (
+                <DependencyItem
+                  key={node.name}
+                  node={node}
+                  expanded={expanded.has(node.name)}
+                  onToggle={() => toggleExpand(node.name)}
+                />
+              ))}
+            </div>
+          </>
+        )}
+
+        {!error && dependencies.length === 0 && !isLoading && hasLoaded && (
+          <div className="text-center py-8 text-muted-foreground">
+            No dependencies found in package.json
+          </div>
+        )}
+
+        {isLoading && !hasLoaded && (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          </div>
+        )}
 
         <p className="text-xs text-muted-foreground mt-4">
-          Funding status is determined by checking package.json funding fields,
-          GitHub sponsors, and Open Collective profiles.
+          Dependencies are fetched from the repository&apos;s package.json file.
+          &quot;On Platform&quot; indicates projects that have claimed their profile.
         </p>
       </CardContent>
     </Card>

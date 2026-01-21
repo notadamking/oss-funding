@@ -112,34 +112,41 @@ export function SponsorModal({
         <div className="space-y-6 py-4">
           <div className="space-y-3">
             <Label>Sponsorship Type</Label>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant={sponsorType === "one_time" ? "default" : "outline"}
-                size="sm"
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
                 onClick={() => setSponsorType("one_time")}
-                className="justify-start"
+                className={`relative flex flex-col items-start p-3 rounded-lg border-2 transition-colors ${
+                  sponsorType === "one_time"
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border hover:border-muted-foreground/50"
+                }`}
               >
-                <div className="text-left">
-                  <div className="font-medium">One-time</div>
-                  <div className="text-xs opacity-70">Single contribution</div>
-                </div>
-              </Button>
-              <Button
-                variant={sponsorType === "recurring" ? "default" : "outline"}
-                size="sm"
+                <span className="font-medium">One-time</span>
+                <span className={`text-xs ${sponsorType === "one_time" ? "opacity-80" : "text-muted-foreground"}`}>
+                  Single contribution
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setSponsorType("recurring")}
-                className="justify-start"
+                className={`relative flex flex-col items-start p-3 rounded-lg border-2 transition-colors ${
+                  sponsorType === "recurring"
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border hover:border-muted-foreground/50"
+                }`}
               >
-                <div className="text-left">
-                  <div className="font-medium flex items-center gap-1">
-                    Monthly
-                    <Badge variant="secondary" className="text-[10px] px-1">
-                      Popular
-                    </Badge>
-                  </div>
-                  <div className="text-xs opacity-70">Recurring support</div>
-                </div>
-              </Button>
+                <Badge
+                  variant="secondary"
+                  className="absolute -top-2 right-2 text-[10px] px-1.5 py-0"
+                >
+                  Popular
+                </Badge>
+                <span className="font-medium">Monthly</span>
+                <span className={`text-xs ${sponsorType === "recurring" ? "opacity-80" : "text-muted-foreground"}`}>
+                  Recurring support
+                </span>
+              </button>
             </div>
           </div>
 
@@ -147,7 +154,7 @@ export function SponsorModal({
             <Label>
               Select an amount
               {sponsorType === "recurring" && (
-                <span className="text-muted-foreground ml-1">/month</span>
+                <span className="text-muted-foreground font-normal ml-1">/month</span>
               )}
             </Label>
             <div className="grid grid-cols-5 gap-2">
@@ -155,7 +162,7 @@ export function SponsorModal({
                 <Button
                   key={amount}
                   variant={selectedAmount === amount ? "default" : "outline"}
-                  size="sm"
+                  className="h-10"
                   onClick={() => handleAmountSelect(amount)}
                 >
                   ${amount}
@@ -175,8 +182,8 @@ export function SponsorModal({
                 type="number"
                 min="1"
                 step="0.01"
-                placeholder="0.00"
-                className="pl-7"
+                placeholder="Enter amount"
+                className={`pl-7 ${sponsorType === "recurring" ? "pr-16" : ""}`}
                 value={customAmount}
                 onChange={(e) => handleCustomAmountChange(e.target.value)}
               />
@@ -189,33 +196,22 @@ export function SponsorModal({
           </div>
 
           {isValidAmount && (
-            <div className="rounded-lg border p-4 space-y-2 text-sm">
+            <div className="rounded-lg border p-4 space-y-2.5 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">
-                  Your {sponsorType === "recurring" ? "monthly " : ""}contribution
-                </span>
-                <span>
-                  ${finalAmount?.toFixed(2)}
-                  {sponsorType === "recurring" && "/mo"}
-                </span>
+                <span className="text-muted-foreground">Your contribution</span>
+                <span className="font-medium">${finalAmount?.toFixed(2)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Platform fee (3%)</span>
-                <span>
-                  -${platformFee.toFixed(2)}
-                  {sponsorType === "recurring" && "/mo"}
-                </span>
+                <span className="text-muted-foreground">-${platformFee.toFixed(2)}</span>
               </div>
-              <div className="border-t pt-2 flex justify-between font-medium">
+              <div className="border-t pt-2.5 flex justify-between font-medium">
                 <span>Project receives</span>
-                <span>
-                  ${projectReceives.toFixed(2)}
-                  {sponsorType === "recurring" && "/mo"}
-                </span>
+                <span>${projectReceives.toFixed(2)}</span>
               </div>
               {sponsorType === "recurring" && (
-                <div className="border-t pt-2 flex justify-between text-muted-foreground">
-                  <span>Annual total</span>
+                <div className="border-t pt-2.5 flex justify-between text-muted-foreground text-xs">
+                  <span>Billed monthly</span>
                   <span>${(finalAmount! * 12).toFixed(2)}/year</span>
                 </div>
               )}

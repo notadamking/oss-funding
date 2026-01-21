@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
+import { getAuthUserId } from "@convex-dev/auth/server";
 
 /**
  * Get funding pool for a project
@@ -260,5 +261,100 @@ export const processPendingPayouts = mutation({
     }
 
     return { processed: pendingPayouts.length };
+  },
+});
+
+/**
+ * Create recurring sponsorships for multiple dependencies
+ * Used by the "Fund Your Dependencies" feature
+ */
+export const createDependencyFunding = mutation({
+  args: {
+    allocations: v.array(
+      v.object({
+        projectId: v.id("projects"),
+        amountCents: v.number(),
+      })
+    ),
+    totalBudgetCents: v.number(),
+    currency: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Not authenticated");
+    }
+
+    const now = Date.now();
+    const platformFeePercent = 3;
+    const createdSponsorships: string[] = [];
+
+    for (const allocation of args.allocations) {
+      // Verify project exists and is claimed
+      const project = await ctx.db.get(allocation.projectId);
+      if (!project || project.status !== "claimed") {
+        continue; // Skip unclaimed projects
+      }
+
+      // Check if user already has an active recurring sponsorship for this project
+      const existingSponsorship = await ctx.db
+        .query("sponsorships")
+        .withIndex("by_sponsor", (q) => q.eq("sponsorId", userId))
+        .filter((q) =>
+          q.and(
+            q.eq(q.field("projectId"), allocation.projectId),
+            q.eq(q.field("type"), "recurring"),
+            q.eq(q.field("status"), "active")
+          )
+        )
+        .first();
+
+      if (existingSponsorship) {
+        // Update existing sponsorship amount
+        await ctx.db.patch(existingSponsorship._id, {
+          amountCents: allocation.amountCents,
+        });
+        createdSponsorships.push(existingSponsorship._id);
+      } else {
+        // Create new recurring sponsorship
+        const sponsorshipId = await ctx.db.insert("sponsorships", {
+          sponsorId: userId,
+          projectId: allocation.projectId,
+          type: "recurring",
+          amountCents: allocation.amountCents,
+          currency: args.currency,
+          recurringInterval: "monthly",
+          platformFeePercent,
+          status: "active",
+          startedAt: now,
+          nextPaymentAt: now + 30 * 24 * 60 * 60 * 1000, // 30 days from now
+        });
+        createdSponsorships.push(sponsorshipId);
+
+        // Create notification for project maintainers
+        const maintainers = await ctx.db
+          .query("projectMaintainers")
+          .withIndex("by_project", (q) => q.eq("projectId", allocation.projectId))
+          .collect();
+
+        for (const maintainer of maintainers) {
+          await ctx.db.insert("notifications", {
+            userId: maintainer.userId,
+            type: "funds_received",
+            title: "New recurring sponsor",
+            message: `A new sponsor is contributing $${(allocation.amountCents / 100).toFixed(2)}/month to your project`,
+            projectId: allocation.projectId,
+            read: false,
+            createdAt: now,
+          });
+        }
+      }
+    }
+
+    return {
+      success: true,
+      sponsorshipsCreated: createdSponsorships.length,
+      totalMonthlyAmount: args.totalBudgetCents,
+    };
   },
 });
