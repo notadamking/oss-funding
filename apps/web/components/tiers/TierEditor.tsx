@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -48,19 +48,28 @@ export function TierEditor({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Initialize form when editing existing tier
-  useState(() => {
-    if (existingTier) {
-      setName(existingTier.name);
-      setMonthlyCost((existingTier.monthlyCostCents / 100).toString());
-      setAttentionTokens(existingTier.attentionTokens.toString());
-      setExpectations(
-        existingTier.expectations.length > 0
-          ? existingTier.expectations
-          : [""]
-      );
+  // Initialize form when editing existing tier or reset when creating new
+  useEffect(() => {
+    if (open) {
+      if (existingTier) {
+        setName(existingTier.name);
+        setMonthlyCost((existingTier.monthlyCostCents / 100).toString());
+        setAttentionTokens(existingTier.attentionTokens.toString());
+        setExpectations(
+          existingTier.expectations.length > 0
+            ? [...existingTier.expectations]
+            : [""]
+        );
+      } else if (!tierId) {
+        // Reset form for new tier creation
+        setName("");
+        setMonthlyCost("");
+        setAttentionTokens("");
+        setExpectations([""]);
+      }
+      setError(null);
     }
-  });
+  }, [open, existingTier, tierId]);
 
   const handleAddExpectation = () => {
     setExpectations([...expectations, ""]);

@@ -3,7 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Check, Coins, Star } from "lucide-react";
+import { Check, Coins, Trash2 } from "lucide-react";
 
 interface TierCardProps {
   tier: {
@@ -19,6 +19,7 @@ interface TierCardProps {
   showSelectButton?: boolean;
   isOwnerView?: boolean;
   onEdit?: () => void;
+  onDelete?: () => void;
 }
 
 export function TierCard({
@@ -28,6 +29,7 @@ export function TierCard({
   showSelectButton = true,
   isOwnerView = false,
   onEdit,
+  onDelete,
 }: TierCardProps) {
   const priceDisplay = (tier.monthlyCostCents / 100).toLocaleString("en-US", {
     style: "currency",
@@ -36,7 +38,7 @@ export function TierCard({
   });
 
   return (
-    <Card className={`relative ${isCurrentTier ? "border-primary ring-2 ring-primary/20" : ""}`}>
+    <Card className={`relative h-full flex flex-col ${isCurrentTier ? "border-primary ring-2 ring-primary/20" : ""}`}>
       {isCurrentTier && (
         <Badge className="absolute -top-2 left-1/2 -translate-x-1/2" variant="default">
           Current Tier
@@ -56,7 +58,7 @@ export function TierCard({
           <span className="text-sm font-normal text-muted-foreground">/month</span>
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="flex flex-col flex-1">
         <div className="flex items-center gap-2 text-sm">
           <Coins className="h-4 w-4 text-amber-500" />
           <span>
@@ -64,36 +66,50 @@ export function TierCard({
           </span>
         </div>
 
-        {tier.expectations.length > 0 && (
-          <div className="space-y-2">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">
-              Expectations
-            </p>
-            <ul className="space-y-1">
-              {tier.expectations.map((expectation, i) => (
-                <li key={i} className="flex items-start gap-2 text-sm">
-                  <Check className="h-4 w-4 text-green-500 mt-0.5 shrink-0" />
-                  <span>{expectation}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <div className="flex-1 mt-4">
+          {tier.expectations.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground uppercase tracking-wide">
+                Expectations
+              </p>
+              <ul className="space-y-1">
+                {tier.expectations.map((expectation, i) => (
+                  <li key={i} className="flex items-start gap-2 text-sm">
+                    <Check className="h-4 w-4 text-green-500 mt-0.5 shrink-0" />
+                    <span>{expectation}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
 
-        {isOwnerView ? (
-          <Button variant="outline" className="w-full" onClick={onEdit}>
-            Edit Tier
-          </Button>
-        ) : showSelectButton ? (
-          <Button
-            className="w-full"
-            variant={isCurrentTier ? "outline" : "default"}
-            onClick={onSelect}
-            disabled={isCurrentTier}
-          >
-            {isCurrentTier ? "Selected" : "Select"}
-          </Button>
-        ) : null}
+        <div className="mt-4">
+          {isOwnerView ? (
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={onEdit}>
+                Edit Tier
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                onClick={onDelete}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : showSelectButton ? (
+            <Button
+              className="w-full"
+              variant={isCurrentTier ? "outline" : "default"}
+              onClick={onSelect}
+              disabled={isCurrentTier}
+            >
+              {isCurrentTier ? "Selected" : "Select"}
+            </Button>
+          ) : null}
+        </div>
       </CardContent>
     </Card>
   );

@@ -13,6 +13,7 @@ interface TierListProps {
   showSelectButton?: boolean;
   isOwnerView?: boolean;
   onEditTier?: (tierId: Id<"sponsorshipTiers">) => void;
+  onDeleteTier?: (tierId: Id<"sponsorshipTiers">) => void;
 }
 
 export function TierList({
@@ -22,6 +23,7 @@ export function TierList({
   showSelectButton = true,
   isOwnerView = false,
   onEditTier,
+  onDeleteTier,
 }: TierListProps) {
   const tiers = useQuery(api.tiers.listByProject, { projectId });
 
@@ -62,6 +64,7 @@ export function TierList({
           showSelectButton={showSelectButton}
           isOwnerView={isOwnerView}
           onEdit={() => onEditTier?.(tier._id)}
+          onDelete={() => onDeleteTier?.(tier._id)}
         />
       ))}
     </div>

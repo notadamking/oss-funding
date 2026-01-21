@@ -18,7 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 
 interface TierManagerProps {
   projectId: Id<"projects">;
@@ -98,30 +98,13 @@ export function TierManager({ projectId }: TierManagerProps) {
         </CardHeader>
         <CardContent>
           {hasTiers ? (
-            <div className="space-y-4">
-              <TierList
-                projectId={projectId}
-                isOwnerView={true}
-                onEditTier={handleEditTier}
-                showSelectButton={false}
-              />
-
-              {/* Delete buttons shown separately for owner view */}
-              <div className="flex flex-wrap gap-2 pt-4 border-t">
-                {tiers.map((tier) => (
-                  <Button
-                    key={tier._id}
-                    variant="outline"
-                    size="sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => handleDeleteTier(tier._id)}
-                  >
-                    <Trash2 className="h-3 w-3 mr-1" />
-                    Delete {tier.name}
-                  </Button>
-                ))}
-              </div>
-            </div>
+            <TierList
+              projectId={projectId}
+              isOwnerView={true}
+              onEditTier={handleEditTier}
+              onDeleteTier={handleDeleteTier}
+              showSelectButton={false}
+            />
           ) : (
             <div className="text-center py-8 text-muted-foreground">
               <p>No sponsorship tiers configured yet.</p>
