@@ -1,9 +1,11 @@
 "use client";
 
-import { use } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
-import { useQuery } from "convex/react";
+import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
+import { useDevMode } from "@/hooks/use-dev-mode";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -30,6 +32,8 @@ import { DownstreamSettings, DependencyTree } from "@/components/allocation";
 import { VoteList, CreateVoteModal } from "@/components/governance";
 import { TierList, TierManager } from "@/components/tiers";
 import { OwnershipBadge } from "@/components/ownership";
+import { ProjectPackages } from "@/components/packages";
+import { RefreshCw, Trash2 } from "lucide-react";
 
 interface PageProps {
   params: Promise<{
@@ -40,6 +44,19 @@ interface PageProps {
 
 export default function ProjectDetailPage({ params }: PageProps) {
   const { owner, repo } = use(params);
+
+  // All hooks must be called before any early returns
+  const { user } = useAuth();
+  const devMode = useDevMode();
+  const enableDevModeMutation = useMutation(api.projects.enableDevMode);
+  const [devModeLoading, setDevModeLoading] = useState(false);
+  const [devModeResult, setDevModeResult] = useState<string | null>(null);
+  const [syncLoading, setSyncLoading] = useState(false);
+  const [syncResult, setSyncResult] = useState<string | null>(null);
+  const [clearLoading, setClearLoading] = useState(false);
+  const triggerMaintainerSync = useMutation(api.maintainerSync.triggerManualSync);
+  const clearPendingMaintainers = useMutation(api.maintainerSync.clearPendingMaintainers);
+
   const project = useQuery(api.projects.getByRepo, {
     provider: "github",
     repoOwner: owner,
@@ -75,6 +92,16 @@ export default function ProjectDetailPage({ params }: PageProps) {
   const activeVotes = useQuery(
     api.governanceVotes.listByProject,
     project ? { projectId: project._id, status: "active" } : "skip"
+  );
+
+  const linkedPackages = useQuery(
+    api.packages.listByProject,
+    project ? { projectId: project._id } : "skip"
+  );
+
+  const projectWithDetails = useQuery(
+    api.projects.getWithFunding,
+    project ? { projectId: project._id } : "skip"
   );
 
   if (project === undefined) {
@@ -131,9 +158,23 @@ export default function ProjectDetailPage({ params }: PageProps) {
   const openBountyCount = bounties?.filter((b) => b.status === "open").length ?? 0;
   const tierCount = tiers?.length ?? 0;
   const activeVoteCount = activeVotes?.length ?? 0;
+  const packageCount = linkedPackages?.length ?? 0;
 
-  // TODO: Check if current user is project owner for management UI
-  const isOwner = false;
+  // Check if current user is project owner for management UI
+  const isOwner = !!(user && project.claimedBy === user._id);
+
+  const handleEnableDevMode = async () => {
+    setDevModeLoading(true);
+    setDevModeResult(null);
+    try {
+      const result = await enableDevModeMutation({ projectId: project._id });
+      setDevModeResult(result.message);
+    } catch (error) {
+      setDevModeResult(`Error: ${error instanceof Error ? error.message : "Unknown error"}`);
+    } finally {
+      setDevModeLoading(false);
+    }
+  };
 
   return (
     <div className="container py-10">
@@ -196,7 +237,7 @@ export default function ProjectDetailPage({ params }: PageProps) {
           <TabsTrigger value="tiers">
             Tiers
             {tierCount > 0 && (
-              <Badge variant="secondary" className="ml-2">
+              <Badge className="ml-2 bg-primary/15 text-primary hover:bg-primary/15">
                 {tierCount}
               </Badge>
             )}
@@ -204,8 +245,16 @@ export default function ProjectDetailPage({ params }: PageProps) {
           <TabsTrigger value="bounties">
             Bounties
             {openBountyCount > 0 && (
-              <Badge variant="secondary" className="ml-2">
+              <Badge className="ml-2 bg-primary/15 text-primary hover:bg-primary/15">
                 {openBountyCount}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="packages">
+            Packages
+            {packageCount > 0 && (
+              <Badge className="ml-2 bg-primary/15 text-primary hover:bg-primary/15">
+                {packageCount}
               </Badge>
             )}
           </TabsTrigger>
@@ -213,7 +262,7 @@ export default function ProjectDetailPage({ params }: PageProps) {
           <TabsTrigger value="governance">
             Governance
             {activeVoteCount > 0 && (
-              <Badge variant="secondary" className="ml-2">
+              <Badge className="ml-2 bg-primary/15 text-primary hover:bg-primary/15">
                 {activeVoteCount}
               </Badge>
             )}
@@ -233,9 +282,25 @@ export default function ProjectDetailPage({ params }: PageProps) {
                 <p className="text-2xl font-bold capitalize">{project.status}</p>
                 {project.claimedAt && (() => {
                   const claimedDate = new Date(project.claimedAt);
-                  const waitingPeriodEnd = new Date(project.claimedAt + 7 * 24 * 60 * 60 * 1000);
+                  // In dev mode, payouts are enabled after 1 minute; otherwise 7 days
+                  const delayMs = project.isDevMode ? 60 * 1000 : 7 * 24 * 60 * 60 * 1000;
+                  const waitingPeriodEnd = new Date(project.claimedAt + delayMs);
                   const now = new Date();
                   const isInWaitingPeriod = now < waitingPeriodEnd;
+
+                  if (project.isDevMode) {
+                    return (
+                      <>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Claimed {claimedDate.toLocaleDateString()}
+                        </p>
+                        <p className="text-xs text-green-600 dark:text-green-400 mt-1">
+                          Payouts enabled (dev mode)
+                        </p>
+                      </>
+                    );
+                  }
+
                   const daysRemaining = Math.ceil((waitingPeriodEnd.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
 
                   return (
@@ -360,10 +425,39 @@ export default function ProjectDetailPage({ params }: PageProps) {
             </Card>
           </div>
 
-          {project.claimedAt && new Date() < new Date(project.claimedAt + 7 * 24 * 60 * 60 * 1000) && (
+          {project.claimedAt && !project.isDevMode && (
             <Alert>
+              <AlertDescription className="flex items-center justify-between">
+                <span>
+                  {new Date() < new Date(project.claimedAt + 7 * 24 * 60 * 60 * 1000)
+                    ? "This project was recently claimed. Payouts will be enabled after a 7-day waiting period to ensure verification integrity."
+                    : "7-day waiting period has passed. Payouts are now enabled."}
+                </span>
+                {isOwner && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleEnableDevMode}
+                    disabled={devModeLoading}
+                    className="ml-4 shrink-0"
+                  >
+                    {devModeLoading ? "Enabling..." : "Enable Dev Mode"}
+                  </Button>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {devModeResult && (
+            <Alert className={devModeResult.startsWith("Error") ? "border-red-500" : "border-green-500"}>
+              <AlertDescription>{devModeResult}</AlertDescription>
+            </Alert>
+          )}
+
+          {project.isDevMode && (
+            <Alert className="border-yellow-500 bg-yellow-50 dark:bg-yellow-950">
               <AlertDescription>
-                This project was recently claimed. Payouts will be enabled after a 7-day waiting period to ensure verification integrity.
+                <strong>Dev Mode Active:</strong> This project is in development mode. Payout delays are set to 1 minute instead of 7 days.
               </AlertDescription>
             </Alert>
           )}
@@ -413,43 +507,42 @@ export default function ProjectDetailPage({ params }: PageProps) {
         </TabsContent>
 
         <TabsContent value="tiers" className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-semibold">Sponsorship Tiers</h2>
-              <p className="text-sm text-muted-foreground">
-                Choose a support level that works for you
-              </p>
-            </div>
-            {isOwner && (
-              <TierManager projectId={project._id} />
-            )}
-          </div>
-
-          <TierList
-            projectId={project._id}
-            showSelectButton={true}
-            isOwnerView={isOwner}
-          />
-
-          <Card>
-            <CardHeader>
-              <CardTitle>How Tiers Work</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground space-y-2">
-              <p>
-                Sponsorship tiers help you choose a level of support that fits your budget.
-                Each tier includes:
-              </p>
-              <ul className="list-disc list-inside space-y-1">
-                <li><strong>Monthly cost:</strong> Your recurring contribution amount</li>
-                <li><strong>Attention tokens:</strong> Used to vote on project priorities</li>
-                <li><strong>Expectations:</strong> Soft commitments from maintainers (not contractual)</li>
-              </ul>
-              <p className="pt-2">
-                Custom amounts are also supported and will be matched to the appropriate tier.
-              </p>
-            </CardContent>
-          </Card>
+          {isOwner ? (
+            <TierManager projectId={project._id} />
+          ) : (
+            <>
+              <div>
+                <h2 className="text-xl font-semibold">Sponsorship Tiers</h2>
+                <p className="text-sm text-muted-foreground">
+                  Choose a support level that works for you
+                </p>
+              </div>
+              <TierList
+                projectId={project._id}
+                showSelectButton={true}
+                isOwnerView={false}
+              />
+              <Card>
+                <CardHeader>
+                  <CardTitle>How Tiers Work</CardTitle>
+                </CardHeader>
+                <CardContent className="text-sm text-muted-foreground space-y-2">
+                  <p>
+                    Sponsorship tiers help you choose a level of support that fits your budget.
+                    Each tier includes:
+                  </p>
+                  <ul className="list-disc list-inside space-y-1">
+                    <li><strong>Monthly cost:</strong> Your recurring contribution amount</li>
+                    <li><strong>Attention tokens:</strong> Used to vote on project priorities</li>
+                    <li><strong>Expectations:</strong> Soft commitments from maintainers (not contractual)</li>
+                  </ul>
+                  <p className="pt-2">
+                    Custom amounts are also supported and will be matched to the appropriate tier.
+                  </p>
+                </CardContent>
+              </Card>
+            </>
+          )}
         </TabsContent>
 
         <TabsContent value="funding" className="space-y-6">
@@ -562,6 +655,15 @@ export default function ProjectDetailPage({ params }: PageProps) {
           </Card>
         </TabsContent>
 
+        <TabsContent value="packages" className="space-y-6">
+          <ProjectPackages
+            projectId={project._id}
+            repoOwner={owner}
+            repoName={repo}
+            isOwner={isOwner}
+          />
+        </TabsContent>
+
         <TabsContent value="dependencies" className="space-y-6">
           <div>
             <h2 className="text-xl font-semibold">Downstream Funding</h2>
@@ -575,7 +677,7 @@ export default function ProjectDetailPage({ params }: PageProps) {
             projectName={`${owner}/${repo}`}
           />
 
-          <DependencyTree projectId={project._id} />
+          <DependencyTree projectId={project._id} repoOwner={owner} repoName={repo} />
         </TabsContent>
 
         <TabsContent value="governance" className="space-y-6">
@@ -620,15 +722,137 @@ export default function ProjectDetailPage({ params }: PageProps) {
         <TabsContent value="maintainers" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Maintainers</CardTitle>
-              <CardDescription>
-                People responsible for this project
-              </CardDescription>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Maintainers</CardTitle>
+                  <CardDescription>
+                    People responsible for this project
+                  </CardDescription>
+                </div>
+                {isOwner && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      setSyncLoading(true);
+                      setSyncResult(null);
+                      try {
+                        await triggerMaintainerSync({ projectId: project._id });
+                        setSyncResult("Sync started! Maintainers will be updated shortly.");
+                      } catch (err) {
+                        setSyncResult(err instanceof Error ? err.message : "Failed to sync");
+                      } finally {
+                        setSyncLoading(false);
+                      }
+                    }}
+                    disabled={syncLoading}
+                  >
+                    <RefreshCw className={`h-4 w-4 mr-2 ${syncLoading ? "animate-spin" : ""}`} />
+                    {syncLoading ? "Syncing..." : "Refresh from GitHub"}
+                  </Button>
+                )}
+              </div>
+              {syncResult && (
+                <Alert className="mt-4">
+                  <AlertDescription>{syncResult}</AlertDescription>
+                </Alert>
+              )}
             </CardHeader>
             <CardContent>
-              <p className="text-muted-foreground text-center py-6">
-                Maintainer information will be displayed here
-              </p>
+              {(projectWithDetails?.maintainers && projectWithDetails.maintainers.length > 0) ||
+               (projectWithDetails?.pendingMaintainers && projectWithDetails.pendingMaintainers.length > 0) ? (
+                <div className="space-y-4">
+                  {/* Active maintainers */}
+                  {projectWithDetails.maintainers?.map((maintainer) => (
+                    <div key={maintainer._id} className="flex items-center gap-4 p-3 border rounded-lg">
+                      <Avatar>
+                        {maintainer.user?.image && (
+                          <AvatarImage src={maintainer.user.image} alt={maintainer.user.name || "Maintainer"} />
+                        )}
+                        <AvatarFallback>
+                          {maintainer.user?.name?.charAt(0)?.toUpperCase() || (maintainer.role === "primary" ? "P" : "M")}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1">
+                        <p className="font-medium">
+                          {maintainer.user?.name || "Unknown User"}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {maintainer.user?.email || "No email"}
+                        </p>
+                      </div>
+                      <Badge variant={maintainer.role === "primary" ? "default" : "secondary"}>
+                        {maintainer.role}
+                      </Badge>
+                    </div>
+                  ))}
+
+                  {/* Pending maintainers (GitHub collaborators not yet signed up) */}
+                  {projectWithDetails.pendingMaintainers && projectWithDetails.pendingMaintainers.length > 0 && (
+                    <div className="flex items-center justify-between py-2 border-t mt-4 pt-4">
+                      <p className="text-sm text-muted-foreground">
+                        {projectWithDetails.pendingMaintainers.length} pending maintainer{projectWithDetails.pendingMaintainers.length !== 1 ? "s" : ""} (GitHub collaborators not yet signed up)
+                      </p>
+                      {isOwner && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={async () => {
+                            setClearLoading(true);
+                            setSyncResult(null);
+                            try {
+                              const result = await clearPendingMaintainers({ projectId: project._id });
+                              setSyncResult(`Cleared ${result.deleted} pending maintainer${result.deleted !== 1 ? "s" : ""}.`);
+                            } catch (err) {
+                              setSyncResult(err instanceof Error ? err.message : "Failed to clear");
+                            } finally {
+                              setClearLoading(false);
+                            }
+                          }}
+                          disabled={clearLoading}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4 mr-1" />
+                          {clearLoading ? "Clearing..." : "Clear All Pending"}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  {projectWithDetails.pendingMaintainers?.map((pending) => (
+                    <div key={pending._id} className="flex items-center gap-4 p-3 border rounded-lg border-dashed">
+                      <Avatar>
+                        <AvatarImage
+                          src={`https://avatars.githubusercontent.com/u/${pending.githubId}`}
+                          alt={pending.githubUsername}
+                        />
+                        <AvatarFallback>
+                          {pending.githubUsername.charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1">
+                        <p className="font-medium">
+                          @{pending.githubUsername}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          GitHub {pending.permission} access
+                        </p>
+                      </div>
+                      <Badge variant="outline">
+                        pending
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <p>No maintainers found.</p>
+                  {isOwner && (
+                    <p className="text-sm mt-2">
+                      Click &quot;Refresh from GitHub&quot; to sync maintainers from your repository.
+                    </p>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

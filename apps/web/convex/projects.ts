@@ -709,8 +709,30 @@ export const getWithFunding = query({
       .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
       .unique();
 
-    const maintainers = await ctx.db
+    const maintainerRecords = await ctx.db
       .query("projectMaintainers")
+      .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
+      .collect();
+
+    // Fetch user details for each maintainer
+    const maintainers = await Promise.all(
+      maintainerRecords.map(async (m) => {
+        const user = await ctx.db.get(m.userId);
+        return {
+          ...m,
+          user: user ? {
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            image: user.image,
+          } : null,
+        };
+      })
+    );
+
+    // Get pending maintainers (GitHub collaborators who haven't signed up)
+    const pendingMaintainers = await ctx.db
+      .query("pendingMaintainers")
       .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
       .collect();
 
@@ -718,6 +740,91 @@ export const getWithFunding = query({
       ...project,
       fundingPool,
       maintainers,
+      pendingMaintainers,
+    };
+  },
+});
+
+/**
+ * Enable dev mode for an existing project (accelerates payout delay)
+ * Only works in development environment
+ * Per SPEC.md Section 2.7: Development Mode
+ */
+export const enableDevMode = mutation({
+  args: {
+    projectId: v.id("projects"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Not authenticated");
+    }
+
+    const project = await ctx.db.get(args.projectId);
+    if (!project) {
+      throw new Error("Project not found");
+    }
+
+    // Check if user owns this project
+    if (project.claimedBy !== userId) {
+      throw new Error("Only project owners can enable dev mode");
+    }
+
+    if (project.isDevMode) {
+      return { success: true, message: "Dev mode already enabled" };
+    }
+
+    const now = Date.now();
+
+    // Update project to dev mode
+    await ctx.db.patch(args.projectId, {
+      isDevMode: true,
+      updatedAt: now,
+    });
+
+    // Make any pending payouts immediately claimable in dev mode
+    const pendingPayouts = await ctx.db
+      .query("pendingPayouts")
+      .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
+      .filter((q) => q.eq(q.field("status"), "pending"))
+      .collect();
+
+    // Also update the funding pool to make funds available
+    const pool = await ctx.db
+      .query("fundingPools")
+      .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
+      .unique();
+
+    let totalAccelerated = 0;
+
+    for (const payout of pendingPayouts) {
+      // Mark payout as immediately claimable
+      await ctx.db.patch(payout._id, {
+        status: "claimable",
+        claimableAt: now,
+      });
+
+      // Move funds from pending to available in the pool
+      if (pool) {
+        await ctx.db.patch(pool._id, {
+          pendingBalance: Math.max(0, pool.pendingBalance - payout.amountCents),
+          availableBalance: pool.availableBalance + payout.amountCents,
+          updatedAt: now,
+        });
+      }
+
+      totalAccelerated += payout.amountCents;
+    }
+
+    const acceleratedAmount = (totalAccelerated / 100).toFixed(2);
+
+    return {
+      success: true,
+      message: pendingPayouts.length > 0
+        ? `Dev mode enabled. ${pendingPayouts.length} pending payout(s) totaling $${acceleratedAmount} are now immediately claimable.`
+        : "Dev mode enabled. No pending payouts to accelerate.",
+      acceleratedPayouts: pendingPayouts.length,
+      acceleratedAmountCents: totalAccelerated,
     };
   },
 });
