@@ -6,18 +6,61 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { VoteCard } from "./VoteCard";
 import { CastVoteModal } from "./CastVoteModal";
+import { ManageVoteModal } from "./ManageVoteModal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+
+// Component that wraps VoteCard with query for vote results
+function VoteCardWithData({
+  vote,
+  isOwner,
+  onVote,
+  onManage,
+  onViewResults,
+}: {
+  vote: {
+    _id: Id<"governanceVotes">;
+    type: "advisory_poll" | "priority_vote" | "direction_vote";
+    title: string;
+    description: string;
+    options: { id: string; label: string; description?: string }[];
+    status: "draft" | "active" | "closed" | "archived";
+    closesAt: number;
+    closedAt?: number;
+    votingMethod: "simple_majority" | "ranked_choice" | "quadratic";
+    results?: { optionId: string; totalVotingPower: number; voteCount: number }[];
+  };
+  isOwner: boolean;
+  onVote: () => void;
+  onManage: () => void;
+  onViewResults: () => void;
+}) {
+  const voteResults = useQuery(api.governanceVotes.getVoteResults, { voteId: vote._id });
+  const hasVoted = useQuery(api.governanceVotes.hasUserVoted, { voteId: vote._id });
+
+  return (
+    <VoteCard
+      vote={vote}
+      totalResponses={voteResults?.totalResponses ?? 0}
+      hasVoted={hasVoted ?? false}
+      isOwner={isOwner}
+      onVote={onVote}
+      onManage={onManage}
+      onViewResults={onViewResults}
+    />
+  );
+}
 
 interface VoteListProps {
   projectId: Id<"projects">;
   isOwner?: boolean;
-  onManageVote?: (voteId: Id<"governanceVotes">) => void;
 }
 
-export function VoteList({ projectId, isOwner = false, onManageVote }: VoteListProps) {
+export function VoteList({ projectId, isOwner = false }: VoteListProps) {
   const [selectedVoteId, setSelectedVoteId] = useState<Id<"governanceVotes"> | null>(null);
   const [castVoteOpen, setCastVoteOpen] = useState(false);
+  const [manageVoteOpen, setManageVoteOpen] = useState(false);
 
   const activeVotes = useQuery(api.governanceVotes.listByProject, {
     projectId,
@@ -35,6 +78,11 @@ export function VoteList({ projectId, isOwner = false, onManageVote }: VoteListP
   const handleVote = (voteId: Id<"governanceVotes">) => {
     setSelectedVoteId(voteId);
     setCastVoteOpen(true);
+  };
+
+  const handleManage = (voteId: Id<"governanceVotes">) => {
+    setSelectedVoteId(voteId);
+    setManageVoteOpen(true);
   };
 
   const renderVotes = (votes: typeof activeVotes, emptyMessage: string) => {
@@ -59,14 +107,15 @@ export function VoteList({ projectId, isOwner = false, onManageVote }: VoteListP
     return (
       <div className="grid gap-4 md:grid-cols-2">
         {votes.map((vote) => (
-          <VoteCard
+          <VoteCardWithData
             key={vote._id}
             vote={vote}
             isOwner={isOwner}
             onVote={() => handleVote(vote._id)}
-            onManage={() => onManageVote?.(vote._id)}
+            onManage={() => handleManage(vote._id)}
             onViewResults={() => {
-              // TODO: Open results modal
+              // View results just opens manage modal for now
+              handleManage(vote._id);
             }}
           />
         ))}
@@ -79,14 +128,23 @@ export function VoteList({ projectId, isOwner = false, onManageVote }: VoteListP
       <Tabs defaultValue="active" className="w-full">
         <TabsList>
           <TabsTrigger value="active">
-            Active ({activeVotes?.length ?? 0})
+            Active
+            <Badge className="ml-2 bg-primary/15 text-primary hover:bg-primary/15">
+              {activeVotes?.length ?? 0}
+            </Badge>
           </TabsTrigger>
           <TabsTrigger value="closed">
-            Closed ({closedVotes?.length ?? 0})
+            Closed
+            <Badge className="ml-2 bg-primary/15 text-primary hover:bg-primary/15">
+              {closedVotes?.length ?? 0}
+            </Badge>
           </TabsTrigger>
           {isOwner && (
             <TabsTrigger value="drafts">
-              Drafts ({draftVotes?.length ?? 0})
+              Drafts
+              <Badge className="ml-2 bg-primary/15 text-primary hover:bg-primary/15">
+                {draftVotes?.length ?? 0}
+              </Badge>
             </TabsTrigger>
           )}
         </TabsList>
@@ -111,6 +169,14 @@ export function VoteList({ projectId, isOwner = false, onManageVote }: VoteListP
           voteId={selectedVoteId}
           open={castVoteOpen}
           onOpenChange={setCastVoteOpen}
+        />
+      )}
+
+      {selectedVoteId && (
+        <ManageVoteModal
+          voteId={selectedVoteId}
+          open={manageVoteOpen}
+          onOpenChange={setManageVoteOpen}
         />
       )}
     </>

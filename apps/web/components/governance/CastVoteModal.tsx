@@ -73,11 +73,12 @@ export function CastVoteModal({
     setIsSubmitting(true);
 
     try {
-      await castVote({
+      const result = await castVote({
         voteId,
         optionId: selectedOption,
         tokensToSpend,
       });
+      console.log("Vote cast result:", result);
 
       onOpenChange(false);
       onVoted?.();

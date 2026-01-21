@@ -181,8 +181,8 @@ export function VoteCard({
             </Button>
           )}
           {isActive && hasVoted && (
-            <Button variant="outline" size="sm" disabled>
-              Already Voted
+            <Button variant="outline" size="sm" onClick={onVote}>
+              Change Vote
             </Button>
           )}
           {isClosed && (

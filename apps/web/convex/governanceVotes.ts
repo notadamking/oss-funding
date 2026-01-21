@@ -307,9 +307,7 @@ export const castVote = mutation({
       )
       .first();
 
-    if (existingVote) {
-      throw new Error("You have already voted on this poll");
-    }
+    console.log("castVote - userId:", userId, "voteId:", args.voteId, "existingVote:", existingVote?._id);
 
     // Validate vote input
     if (vote.votingMethod === "ranked_choice") {
@@ -339,17 +337,28 @@ export const castVote = mutation({
       votingPower = Math.sqrt(args.tokensToSpend);
     }
 
-    await ctx.db.insert("voteResponses", {
-      governanceVoteId: args.voteId,
-      voterId: userId,
-      optionId: args.optionId,
-      rankedOptions: args.rankedOptions,
-      tokensSpent: args.tokensToSpend,
-      votingPower,
-      createdAt: Date.now(),
-    });
+    // If user already voted, update their existing vote; otherwise insert new
+    if (existingVote) {
+      await ctx.db.patch(existingVote._id, {
+        optionId: args.optionId,
+        rankedOptions: args.rankedOptions,
+        tokensSpent: args.tokensToSpend,
+        votingPower,
+        updatedAt: Date.now(),
+      });
+    } else {
+      await ctx.db.insert("voteResponses", {
+        governanceVoteId: args.voteId,
+        voterId: userId,
+        optionId: args.optionId,
+        rankedOptions: args.rankedOptions,
+        tokensSpent: args.tokensToSpend,
+        votingPower,
+        createdAt: Date.now(),
+      });
+    }
 
-    return { success: true, votingPower };
+    return { success: true, votingPower, updated: !!existingVote };
   },
 });
 

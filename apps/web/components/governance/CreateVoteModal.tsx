@@ -28,9 +28,10 @@ import { X, Plus } from "lucide-react";
 
 interface CreateVoteModalProps {
   projectId: Id<"projects">;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   onCreated?: () => void;
+  trigger?: React.ReactNode;
 }
 
 interface VoteOption {
@@ -41,10 +42,16 @@ interface VoteOption {
 
 export function CreateVoteModal({
   projectId,
-  open,
-  onOpenChange,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
   onCreated,
+  trigger,
 }: CreateVoteModalProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+
+  // Support both controlled and uncontrolled modes
+  const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
+  const onOpenChange = controlledOnOpenChange || setInternalOpen;
   const createVote = useMutation(api.governanceVotes.create);
 
   const [type, setType] = useState<"advisory_poll" | "priority_vote" | "direction_vote">("advisory_poll");
@@ -147,8 +154,20 @@ export function CreateVoteModal({
     }
   };
 
+  const defaultTrigger = (
+    <Button>
+      <Plus className="h-4 w-4 mr-2" />
+      Create Vote
+    </Button>
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {trigger !== undefined ? (
+        <span onClick={() => onOpenChange(true)}>{trigger}</span>
+      ) : (
+        <span onClick={() => onOpenChange(true)}>{defaultTrigger}</span>
+      )}
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create Governance Vote</DialogTitle>
