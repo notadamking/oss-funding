@@ -1,6 +1,47 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, internalMutation } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { Id } from "./_generated/dataModel";
+
+/**
+ * Internal mutation to store GitHub credentials from auth callback
+ * Called by afterUserCreatedOrUpdated in auth.ts
+ */
+export const storeCredentialsInternal = internalMutation({
+  args: {
+    userId: v.id("users"),
+    accessToken: v.string(),
+    githubUsername: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+
+    // Check if credentials already exist for this user
+    const existing = await ctx.db
+      .query("githubCredentials")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .first();
+
+    if (existing) {
+      // Update existing credentials
+      await ctx.db.patch(existing._id, {
+        accessToken: args.accessToken,
+        githubUsername: args.githubUsername,
+        updatedAt: now,
+      });
+      return existing._id;
+    }
+
+    // Create new credentials
+    return await ctx.db.insert("githubCredentials", {
+      userId: args.userId,
+      accessToken: args.accessToken,
+      githubUsername: args.githubUsername,
+      createdAt: now,
+      updatedAt: now,
+    });
+  },
+});
 
 /**
  * Store GitHub OAuth credentials for the current user

@@ -6,6 +6,24 @@ export default defineSchema({
   // Include auth tables from convex-auth
   ...authTables,
 
+  // Override users table to add GitHub-specific fields
+  users: defineTable({
+    // Standard auth fields
+    name: v.optional(v.string()),
+    image: v.optional(v.string()),
+    email: v.optional(v.string()),
+    emailVerificationTime: v.optional(v.number()),
+    phone: v.optional(v.string()),
+    phoneVerificationTime: v.optional(v.number()),
+    isAnonymous: v.optional(v.boolean()),
+    // GitHub-specific fields (populated from OAuth profile)
+    githubId: v.optional(v.number()),
+    githubUsername: v.optional(v.string()),
+    // Note: Access token is stored separately in githubCredentials table
+    // This field is only used transiently during auth callback
+    githubAccessToken: v.optional(v.string()),
+  }).index("email", ["email"]),
+
   // ============================================
   // Projects
   // ============================================
@@ -116,10 +134,27 @@ export default defineSchema({
     payoutSplitPercent: v.optional(v.number()),
     addedAt: v.number(),
     addedBy: v.optional(v.id("users")),
+    // GitHub info for display
+    githubUsername: v.optional(v.string()),
+    githubId: v.optional(v.number()),
   })
     .index("by_project", ["projectId"])
     .index("by_user", ["userId"])
     .index("by_project_and_user", ["projectId", "userId"]),
+
+  /**
+   * Pending maintainers - GitHub collaborators who haven't signed up yet
+   */
+  pendingMaintainers: defineTable({
+    projectId: v.id("projects"),
+    githubUsername: v.string(),
+    githubId: v.number(),
+    permission: v.union(v.literal("admin"), v.literal("write")),
+    addedAt: v.number(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_github_username", ["githubUsername"])
+    .index("by_project_and_github", ["projectId", "githubUsername"]),
 
   /**
    * Maintainer sync log - tracks GitHub collaborator sync events
@@ -550,6 +585,7 @@ export default defineSchema({
     // Calculated voting power (sqrt for quadratic)
     votingPower: v.number(),
     createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
   })
     .index("by_vote", ["governanceVoteId"])
     .index("by_voter", ["voterId"])

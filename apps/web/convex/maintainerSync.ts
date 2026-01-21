@@ -105,52 +105,24 @@ export const syncFromGitHub = internalAction({
 
 /**
  * Fetch GitHub collaborators using public API (rate limited)
+ * Note: The /collaborators endpoint requires authentication, so without
+ * stored credentials we cannot accurately fetch maintainers.
  */
 async function fetchGitHubCollaboratorsPublic(
-  owner: string,
-  repo: string
+  _owner: string,
+  _repo: string
 ): Promise<{ data?: GitHubCollaborator[]; error?: string }> {
-  try {
-    // Note: This endpoint requires authentication for private repos
-    // and may have limited info for public repos
-    const response = await fetch(
-      `https://api.github.com/repos/${owner}/${repo}/contributors`,
-      {
-        headers: {
-          Accept: "application/vnd.github.v3+json",
-          "User-Agent": "oss-funding-platform",
-        },
-      }
-    );
-
-    if (!response.ok) {
-      if (response.status === 403) {
-        return { error: "GitHub API rate limit exceeded" };
-      }
-      if (response.status === 404) {
-        return { error: "Repository not found" };
-      }
-      return { error: `GitHub API error: ${response.status}` };
-    }
-
-    const contributors = await response.json();
-
-    // Contributors endpoint doesn't give permission info,
-    // so we'll mark them all as contributors
-    return {
-      data: contributors.slice(0, 20).map((c: { login: string; id: number }) => ({
-        login: c.login,
-        id: c.id,
-        permission: "write" as const, // Assume write for top contributors
-      })),
-    };
-  } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to fetch contributors" };
-  }
+  // The GitHub /collaborators endpoint requires authentication.
+  // Without stored OAuth credentials, we cannot fetch the actual collaborators.
+  // Return an error explaining this to the user.
+  return {
+    error: "GitHub authentication required. Please re-authenticate with GitHub to sync maintainers. The collaborators API requires write access to the repository.",
+  };
 }
 
 /**
  * Fetch GitHub collaborators using authenticated API
+ * Uses affiliation=direct to only get direct collaborators, not org members
  */
 async function fetchGitHubCollaboratorsAuth(
   owner: string,
@@ -158,8 +130,10 @@ async function fetchGitHubCollaboratorsAuth(
   accessToken: string
 ): Promise<{ data?: GitHubCollaborator[]; error?: string }> {
   try {
+    // Use affiliation=direct to only get collaborators explicitly added to the repo
+    // This excludes organization members who have access through team membership
     const response = await fetch(
-      `https://api.github.com/repos/${owner}/${repo}/collaborators`,
+      `https://api.github.com/repos/${owner}/${repo}/collaborators?affiliation=direct&per_page=100`,
       {
         headers: {
           Accept: "application/vnd.github.v3+json",
@@ -281,10 +255,27 @@ export const processSyncResults = internalMutation({
         .filter(Boolean)
     );
 
+    // Also check pending maintainers
+    const existingPending = await ctx.db
+      .query("pendingMaintainers")
+      .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
+      .collect();
+    const pendingUsernames = new Set(
+      existingPending.map((p) => p.githubUsername.toLowerCase())
+    );
+
     for (const collab of args.githubCollaborators) {
-      if (!currentUsernames.has(collab.login.toLowerCase())) {
-        // New collaborator - try to find or create user
-        // For now, just log that we would add them
+      const loginLower = collab.login.toLowerCase();
+      if (!currentUsernames.has(loginLower) && !pendingUsernames.has(loginLower)) {
+        // New collaborator - add as pending maintainer
+        await ctx.db.insert("pendingMaintainers", {
+          projectId: args.projectId,
+          githubUsername: collab.login,
+          githubId: collab.id,
+          permission: collab.permission,
+          addedAt: now,
+        });
+
         addedMaintainers.push({
           githubUsername: collab.login,
           role: collab.permission === "admin" ? "maintainer" : "maintainer",
@@ -384,6 +375,45 @@ export const getSyncHistory = query({
       .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
       .order("desc")
       .take(args.limit ?? 10);
+  },
+});
+
+/**
+ * Clear all pending maintainers for a project (used to fix incorrect syncs)
+ */
+export const clearPendingMaintainers = mutation({
+  args: {
+    projectId: v.id("projects"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Not authenticated");
+    }
+
+    // Check if user is a primary maintainer
+    const maintainer = await ctx.db
+      .query("projectMaintainers")
+      .withIndex("by_project_and_user", (q) =>
+        q.eq("projectId", args.projectId).eq("userId", userId)
+      )
+      .first();
+
+    if (!maintainer || maintainer.role !== "primary") {
+      throw new Error("Only primary maintainers can clear pending maintainers");
+    }
+
+    // Delete all pending maintainers for this project
+    const pending = await ctx.db
+      .query("pendingMaintainers")
+      .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
+      .collect();
+
+    for (const p of pending) {
+      await ctx.db.delete(p._id);
+    }
+
+    return { success: true, deleted: pending.length };
   },
 });
 
